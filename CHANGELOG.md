@@ -1,0 +1,22 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-12-18
+
+### Added
+- **Quorator v1 Peer Federation Engine (`internal/crypto`, `internal/election`, `internal/store`, `internal/rpc`, `internal/engine`)**:
+  - AES-256-GCM encrypted RPC server (`/api/peer-federation/v1/rpc` and `/api/peers/rpc` alias, `GET /healthz`) 100% wire-compatible with `ffmpeg-gui` `PeerCrypto` and `FGPEER-...` Join Tokens (`role: voter_only`).
+  - Monotonic-clock exclusive lease store supporting `PING` (v2), `HA_ELECTION_VOTE` (including `preempt` contention tracking), `HA_ELECTION_STEPDOWN`, and `HA_ELECTION_STATUS` with a 50-entry failover event ring buffer and strict `403` isolation for non-witness actions.
+  - Atomic `0600` JSON persistence (`state.json`) for witness UUID and multi-token lifecycle (`active` / `suspended` / `revoked`), plus configurable TLS (`auto` self-signed ECDSA P-256, `custom` PEM, or `off`).
+- **Headless Daemon & Unix-Socket CLI (`cmd/ffmpeg-gui-quorator`)**:
+  - Single static `CGO_ENABLED=0` binary with zero Web UI and zero extra TCP ports (`serve`, `status`, `events`, `token create|list|suspend|activate|revoke|delete`, `lease release`, `reload`, `version`).
+  - INI configuration (`/etc/ffmpeg-gui-quorator/quorator.conf`), `log/slog` logging to `stderr`/`journald` (or optional file), and Unix Domain Socket control API (`/run/ffmpeg-gui-quorator/ctl.sock`).
+- **Packaging & Verification (`packaging/`, `scripts/`, `.github/workflows/`)**:
+  - Hardened `systemd` unit, parameterized `--system`/`--user` installer (`install.sh` / `uninstall.sh`), multi-stage `Dockerfile`, `Makefile`, and GitHub Actions multi-platform CI/release pipeline.
+  - Real Python (`PeerCrypto`) <-> Go E2E interoperability suite (`scripts/test_e2e_python_go.py`).
+- **Native Desktop App (`main.go`, `app.go`, `internal/tray`, `frontend/`)**:
+  - Wails v2 desktop application (`-tags webkit2_41` on Debian 13+) with optional system tray (`fyne.io/systray`), Live Quorum TTL monitor, Witness Keys manager with LAN IP auto-detection, Settings view, 5 themes aligned with `ffmpeg-gui`, and `en`/`es`/`ca` i18n parity.
