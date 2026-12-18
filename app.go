@@ -59,15 +59,28 @@ type App struct {
 	quitting   atomic.Bool
 	visMu      sync.Mutex
 	hidden     bool
+	initMu     sync.RWMutex
+	initErr    error
 }
 
-// NewApp initializes the Quorator engine for Desktop usage.
-func NewApp() (*App, error) {
+// NewApp constructs an App struct ready for Wails binding inspection without touching the filesystem.
+func NewApp() *App {
+	return &App{}
+}
+
+func (a *App) initEngine() error {
+	a.initMu.Lock()
+	defer a.initMu.Unlock()
+	if a.eng != nil {
+		return nil
+	}
+
 	confPath := config.DefaultUserConfigPath()
 	base := config.DefaultDesktopConfig()
 	cfg, err := config.Load(confPath, base, true)
 	if err != nil {
-		return nil, err
+		a.initErr = err
+		return err
 	}
 	if _, err := os.Stat(confPath); os.IsNotExist(err) {
 		_ = config.Save(confPath, cfg)
@@ -78,16 +91,22 @@ func NewApp() (*App, error) {
 		BaseDefaults:        base,
 	})
 	if err != nil {
-		return nil, err
+		a.initErr = err
+		return err
 	}
-	return &App{
-		eng:        eng,
-		configPath: confPath,
-	}, nil
+	a.eng = eng
+	a.configPath = confPath
+	a.initErr = nil
+	return nil
 }
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	if err := a.initEngine(); err != nil {
+		wailsRuntime.LogErrorf(ctx, "Failed initializing quorator desktop: %v", err)
+		return
+	}
+
 	a.trayMgr = tray.NewManager(tray.Callbacks{
 		OnShowHide: a.ToggleWindowVisibility,
 		OnQuit:     a.QuitApplication,
@@ -120,7 +139,7 @@ func (a *App) startup(ctx context.Context) {
 }
 
 func (a *App) beforeClose(ctx context.Context) (prevent bool) {
-	if a.quitting.Load() {
+	if a.quitting.Load() || a.eng == nil {
 		return false
 	}
 	if a.eng.ConfigSnapshot().Desktop.MinimizeToTray && a.trayMgr != nil && a.trayMgr.IsReady() {
@@ -142,9 +161,11 @@ func (a *App) shutdown(ctx context.Context) {
 		a.unsub()
 		a.unsub = nil
 	}
-	sdCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
-	defer cancel()
-	_ = a.eng.Shutdown(sdCtx)
+	if a.eng != nil {
+		sdCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
+		_ = a.eng.Shutdown(sdCtx)
+		cancel()
+	}
 	if a.trayMgr != nil {
 		a.trayMgr.Quit()
 	}
@@ -176,7 +197,16 @@ func (a *App) QuitApplication() {
 }
 
 // GetSnapshot returns the current state snapshot to the frontend.
-func (a *App) GetSnapshot() DesktopSnapshot {
+func (a *App) GetSnapshot() (DesktopSnapshot, error) {
+	if a.eng == nil {
+		a.initMu.RLock()
+		err := a.initErr
+		a.initMu.RUnlock()
+		if err != nil {
+			return DesktopSnapshot{}, err
+		}
+		return DesktopSnapshot{}, fmt.Errorf("quorator engine is not initialized")
+	}
 	st := a.eng.Status()
 	cfg := a.eng.ConfigSnapshot()
 	return DesktopSnapshot{
@@ -197,7 +227,7 @@ func (a *App) GetSnapshot() DesktopSnapshot {
 			Language:       cfg.Desktop.Language,
 			Theme:          cfg.Desktop.Theme,
 		},
-	}
+	}, nil
 }
 
 // StartListener starts the RPC listener.
@@ -276,7 +306,10 @@ func (a *App) ListLocalIPs() []string {
 }
 
 func (a *App) emitSnapshot() {
-	snap := a.GetSnapshot()
+	snap, err := a.GetSnapshot()
+	if err != nil {
+		return
+	}
 	if a.trayMgr != nil {
 		if snap.Status.Running {
 			a.trayMgr.UpdateStatus(fmt.Sprintf("Listening %s://%s (%d leases)", snap.Status.Scheme, snap.Status.ListenAddr, len(snap.Status.Leases)))

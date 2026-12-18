@@ -17,12 +17,9 @@ var assets embed.FS
 var appIcon []byte
 
 func main() {
-	app, err := NewApp()
-	if err != nil {
-		log.Fatalf("failed to initialize quorator desktop: %v", err)
-	}
+	app := NewApp()
 
-	err = wails.Run(&options.App{
+	err := wails.Run(&options.App{
 		Title:     "FFMPEG-GUI Quorator",
 		Width:     980,
 		Height:    680,
