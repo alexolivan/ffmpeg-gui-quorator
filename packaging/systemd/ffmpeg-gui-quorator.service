@@ -1,0 +1,35 @@
+[Unit]
+Description=FFMPEG-GUI Quorator Quorum Witness Service (voter_only)
+After=network.target network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ffmpeg-gui-quorator
+Group=ffmpeg-gui-quorator
+RuntimeDirectory=ffmpeg-gui-quorator
+RuntimeDirectoryMode=0750
+StateDirectory=ffmpeg-gui-quorator
+StateDirectoryMode=0750
+ConfigurationDirectory=ffmpeg-gui-quorator
+ConfigurationDirectoryMode=0750
+LogsDirectory=ffmpeg-gui-quorator
+LogsDirectoryMode=0750
+ExecStart=/usr/local/bin/ffmpeg-gui-quorator serve --config /etc/ffmpeg-gui-quorator/quorator.conf
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=2
+KillMode=process
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
