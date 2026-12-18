@@ -30,8 +30,8 @@ type VoteResponse struct {
 	LeaderNodeID          string  `json:"leader_node_id,omitempty"`
 	LeaderWeight          int     `json:"leader_weight,omitempty"`
 	Epoch                 int     `json:"epoch,omitempty"`
-	LeaseRemainingSeconds float64 `json:"lease_remaining_seconds,omitempty"`
-	StepDownRecommended   bool    `json:"step_down_recommended,omitempty"`
+	LeaseRemainingSeconds float64 `json:"lease_remaining_seconds"`
+	StepDownRecommended   bool    `json:"step_down_recommended"`
 	VoterNodeID           string  `json:"voter_node_id"`
 	VoterRole             string  `json:"voter_role"`
 	Reason                string  `json:"reason"`
