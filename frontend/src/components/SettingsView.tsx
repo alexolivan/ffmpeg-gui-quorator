@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AVAILABLE_THEMES, type DesktopSettingsDTO } from '../types/quorator';
 
@@ -13,9 +13,14 @@ export function SettingsView({ settings, onSave, onRegenerateCert }: SettingsVie
   const [form, setForm] = useState<DesktopSettingsDTO>(settings);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
+  const lastSyncedKeyRef = useRef('');
 
   useEffect(() => {
-    setForm(settings);
+    const key = JSON.stringify(settings);
+    if (key !== lastSyncedKeyRef.current) {
+      lastSyncedKeyRef.current = key;
+      setForm(settings);
+    }
   }, [settings]);
 
   const handleSubmit = async (e: React.FormEvent) => {

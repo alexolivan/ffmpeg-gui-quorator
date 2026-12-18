@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GenerateTokenResult } from '../types/quorator';
 
@@ -22,9 +22,12 @@ export function GenerateTokenModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<GenerateTokenResult | null>(null);
   const [copied, setCopied] = useState(false);
+  const prevOpenRef = useRef(false);
 
   useEffect(() => {
-    if (open) {
+    const justOpened = open && !prevOpenRef.current;
+    prevOpenRef.current = open;
+    if (justOpened) {
       setEndpoint(suggestedEndpoints[0] || 'https://127.0.0.1:9443');
       setResult(null);
       setErrorMsg(null);
@@ -97,8 +100,12 @@ export function GenerateTokenModal({
               <label className="flex flex-col gap-1 text-xs">
                 <span className="text-[var(--text-secondary)]">{t('modal.localIpLabel')}</span>
                 <select
-                  value={endpoint}
-                  onChange={(e) => setEndpoint(e.target.value)}
+                  value={suggestedEndpoints.includes(endpoint) ? endpoint : '__custom__'}
+                  onChange={(e) => {
+                    if (e.target.value !== '__custom__') {
+                      setEndpoint(e.target.value);
+                    }
+                  }}
                   className="px-3 py-2 rounded-lg border text-xs font-mono"
                 >
                   {suggestedEndpoints.map((ep) => (
@@ -106,6 +113,9 @@ export function GenerateTokenModal({
                       {ep}
                     </option>
                   ))}
+                  {!suggestedEndpoints.includes(endpoint) && (
+                    <option value="__custom__">{endpoint}</option>
+                  )}
                 </select>
               </label>
             )}

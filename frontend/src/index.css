@@ -1,8 +1,11 @@
 @import "tailwindcss";
 
 :root, [data-theme="studio-dark"] {
+  color-scheme: dark;
   --bg-dark: #050505;
   --bg-card: rgba(20, 20, 20, 0.7);
+  --select-bg: #14161c;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
   --accent-lime: #d4ff5b;
   --accent-orange: #ff9500;
   --accent-blue: #3b82f6;
@@ -19,8 +22,11 @@
 }
 
 [data-theme="cyberpunk"] {
+  color-scheme: dark;
   --bg-dark: #090614;
   --bg-card: rgba(24, 15, 42, 0.75);
+  --select-bg: #180f2a;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23c0b3e2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
   --accent-lime: #00f0ff;
   --accent-orange: #ff007f;
   --accent-blue: #a855f7;
@@ -37,8 +43,11 @@
 }
 
 [data-theme="nordic-frost"] {
+  color-scheme: dark;
   --bg-dark: #06111e;
   --bg-card: rgba(12, 30, 58, 0.75);
+  --select-bg: #0c1e3a;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
   --accent-lime: #38bdf8;
   --accent-orange: #06b6d4;
   --accent-blue: #6366f1;
@@ -55,8 +64,11 @@
 }
 
 [data-theme="broadcast-light"] {
+  color-scheme: light;
   --bg-dark: #e2e8f0;
   --bg-card: rgba(255, 255, 255, 0.9);
+  --select-bg: #ffffff;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
   --accent-lime: #16a34a;
   --accent-orange: #ea580c;
   --accent-blue: #2563eb;
@@ -73,8 +85,11 @@
 }
 
 [data-theme="warm-paper"] {
+  color-scheme: light;
   --bg-dark: #eee8d5;
   --bg-card: rgba(253, 246, 227, 0.92);
+  --select-bg: #fdf6e3;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2357534e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
   --accent-lime: #059669;
   --accent-orange: #d97706;
   --accent-blue: #4f46e5;
@@ -111,16 +126,27 @@ body {
 }
 
 input[type="text"],
-input[type="number"],
-select {
+input[type="number"] {
   background-color: var(--input-bg);
   color: var(--text-primary);
   border-color: var(--glass-border);
-  color-scheme: dark light;
+}
+
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: var(--select-bg);
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 0.6rem center;
+  background-size: 0.9rem;
+  color: var(--text-primary);
+  border-color: var(--glass-border);
+  padding-right: 2rem;
 }
 
 select option {
-  background-color: var(--bg-dark);
+  background-color: var(--select-bg);
   color: var(--text-primary);
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { detectLanguage } from './i18n';
 import { wailsClient } from './services/wailsClient';
@@ -14,9 +14,15 @@ export function App() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('quorum');
   const [busyListener, setBusyListener] = useState(false);
+  const lastAppearanceKeyRef = useRef('');
 
   const applyAppearance = useCallback(
     (settings: DesktopSettingsDTO) => {
+      const appearanceKey = `${settings.theme || 'studio-dark'}|${settings.language || 'auto'}`;
+      if (appearanceKey === lastAppearanceKeyRef.current) {
+        return;
+      }
+      lastAppearanceKeyRef.current = appearanceKey;
       const theme = settings.theme || 'studio-dark';
       document.documentElement.setAttribute('data-theme', theme);
       if (settings.language && settings.language !== 'auto') {
