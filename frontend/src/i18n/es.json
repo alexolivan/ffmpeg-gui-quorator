@@ -46,7 +46,7 @@
   "keys": {
     "title": "Claves Autorizadas del Testigo",
     "generateBtn": "+ Generar Token de Testigo",
-    "emptyKeys": "Aún no hay tokens emitidos. Genera uno para emparejar nodos ffmpeg-gui.",
+    "emptyKeys": "Aún no hay tokens emitidos. Genera un token dedicado por cada nodo ffmpeg-gui.",
     "alias": "Alias",
     "tokenId": "ID de Token",
     "status": "Estado",
@@ -61,17 +61,19 @@
     "deleteConfirm": "¿Eliminar permanentemente la clave '{{alias}}' ({{tokenId}})?",
     "statusActive": "ACTIVA",
     "statusSuspended": "SUSPENDIDA",
-    "statusRevoked": "REVOCADA"
+    "statusRevoked": "REVOCADA",
+    "sharedBadge": "COMPARTIDO ({{count}} IPs)",
+    "sharedTooltip": "Varios peers están usando este token simultáneamente ({{peers}}). Emite un token dedicado por cada nodo ffmpeg-gui."
   },
   "modal": {
     "title": "Generar Join Token de Testigo",
-    "aliasLabel": "Alias del Nodo / Clúster",
-    "aliasPlaceholder": "ej. Estudio-Cluster",
+    "aliasLabel": "Alias del Nodo (1 token por nodo)",
+    "aliasPlaceholder": "ej. codec-principal / test1",
     "localIpLabel": "IP LAN Local Detectada",
     "endpointLabel": "Endpoint RPC del Testigo",
     "generate": "Generar Token",
     "resultLabel": "Join Token (FGPEER-...)",
-    "hint": "Pega este token en ffmpeg-gui dentro de Ajustes -> Clúster y Pares -> Conectar Par Remoto. El rol voter_only se asigna automáticamente."
+    "hint": "Pega este token en un único nodo ffmpeg-gui dentro de Ajustes -> Clúster y Pares -> Conectar Par Remoto. Genera un token dedicado por nodo; el rol voter_only se asigna automáticamente."
   },
   "settings": {
     "title": "Configuración del Testigo y Transporte",

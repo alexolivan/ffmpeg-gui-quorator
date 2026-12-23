@@ -17,7 +17,7 @@ export function GenerateTokenModal({
   onGenerate,
 }: GenerateTokenModalProps) {
   const { t } = useTranslation();
-  const [alias, setAlias] = useState('Studio-Cluster');
+  const [alias, setAlias] = useState('');
   const [endpoint, setEndpoint] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -29,6 +29,7 @@ export function GenerateTokenModal({
     const justOpened = open && !prevOpenRef.current;
     prevOpenRef.current = open;
     if (justOpened) {
+      setAlias('');
       setEndpoint(suggestedEndpoints[0] || 'https://127.0.0.1:9443');
       setResult(null);
       setErrorMsg(null);

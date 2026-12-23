@@ -39,6 +39,7 @@ export interface TokenView {
   last_used_at?: string;
   last_peer_ip?: string;
   last_candidate_id?: string;
+  shared_peers?: string[];
 }
 
 export interface StatusResponse {

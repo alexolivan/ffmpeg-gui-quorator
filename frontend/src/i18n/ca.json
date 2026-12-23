@@ -46,7 +46,7 @@
   "keys": {
     "title": "Claus Autoritzades del Testimoni",
     "generateBtn": "+ Generar Token de Testimoni",
-    "emptyKeys": "Encara no hi ha tokens emesos. Genera'n un per emparellar nodes ffmpeg-gui.",
+    "emptyKeys": "Encara no hi ha tokens emesos. Genera un token dedicat per a cada node ffmpeg-gui.",
     "alias": "Àlies",
     "tokenId": "ID de Token",
     "status": "Estat",
@@ -61,17 +61,19 @@
     "deleteConfirm": "Eliminar permanentment la clau '{{alias}}' ({{tokenId}})?",
     "statusActive": "ACTIVA",
     "statusSuspended": "SUSPESA",
-    "statusRevoked": "REVOCADA"
+    "statusRevoked": "REVOCADA",
+    "sharedBadge": "COMPARTIT ({{count}} IPs)",
+    "sharedTooltip": "Diversos peers estan utilitzant aquest token simultàniament ({{peers}}). Emet un token dedicat per a cada node ffmpeg-gui."
   },
   "modal": {
     "title": "Generar Join Token de Testimoni",
-    "aliasLabel": "Àlies del Node / Clúster",
-    "aliasPlaceholder": "ex. Estudi-Clúster",
+    "aliasLabel": "Àlies del Node (1 token per node)",
+    "aliasPlaceholder": "ex. codec-principal / test1",
     "localIpLabel": "IP LAN Local Detectada",
     "endpointLabel": "Endpoint RPC del Testimoni",
     "generate": "Generar Token",
     "resultLabel": "Join Token (FGPEER-...)",
-    "hint": "Enganxa aquest token a ffmpeg-gui dins Configuració -> Clúster i Parells -> Connectar Parell Remot. El rol voter_only s'assigna automàticament."
+    "hint": "Enganxa aquest token en un únic node ffmpeg-gui dins Configuració -> Clúster i Parells -> Connectar Parell Remot. Genera un token dedicat per node; el rol voter_only s'assigna automàticament."
   },
   "settings": {
     "title": "Configuració del Testimoni i Transport",

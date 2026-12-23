@@ -46,7 +46,7 @@
   "keys": {
     "title": "Authorized Witness Keys",
     "generateBtn": "+ Generate Witness Token",
-    "emptyKeys": "No witness tokens issued yet. Generate one to pair ffmpeg-gui nodes.",
+    "emptyKeys": "No witness tokens issued yet. Generate one dedicated token per ffmpeg-gui node.",
     "alias": "Alias",
     "tokenId": "Token ID",
     "status": "Status",
@@ -61,17 +61,19 @@
     "deleteConfirm": "Permanently delete witness key '{{alias}}' ({{tokenId}})?",
     "statusActive": "ACTIVE",
     "statusSuspended": "SUSPENDED",
-    "statusRevoked": "REVOKED"
+    "statusRevoked": "REVOKED",
+    "sharedBadge": "SHARED ({{count}} IPs)",
+    "sharedTooltip": "Multiple peers are using this token simultaneously ({{peers}}). Issue one dedicated token per ffmpeg-gui node."
   },
   "modal": {
     "title": "Generate Witness Join Token",
-    "aliasLabel": "Node / Cluster Alias",
-    "aliasPlaceholder": "e.g. Studio-Cluster",
+    "aliasLabel": "Node Alias (1 token per node)",
+    "aliasPlaceholder": "e.g. codec-main / test1",
     "localIpLabel": "Detected Local LAN IP",
     "endpointLabel": "Witness RPC Endpoint",
     "generate": "Generate Token",
     "resultLabel": "Join Token (FGPEER-...)",
-    "hint": "Paste this token in ffmpeg-gui under Settings -> Cluster & Peers -> Connect Remote Peer. The peer role is automatically enforced as voter_only."
+    "hint": "Paste this token in a single ffmpeg-gui node under Settings -> Cluster & Peers -> Connect Remote Peer. Generate one dedicated token per node; the peer role is automatically enforced as voter_only."
   },
   "settings": {
     "title": "Witness & Transport Settings",

@@ -124,9 +124,19 @@ export function WitnessKeysView({
                         </div>
                       </td>
                       <td className="py-2.5 pr-3">
-                        <span className={`inline-block text-[10px] font-mono px-2 py-0.5 rounded-full border whitespace-nowrap ${badge.cls}`}>
-                          {badge.label}
-                        </span>
+                        <div className="flex flex-col items-start gap-1">
+                          <span className={`inline-block text-[10px] font-mono px-2 py-0.5 rounded-full border whitespace-nowrap ${badge.cls}`}>
+                            {badge.label}
+                          </span>
+                          {tok.shared_peers && tok.shared_peers.length >= 2 && (
+                            <span
+                              className="inline-block text-[10px] font-mono px-2 py-0.5 rounded-full border border-brand-orange/50 bg-brand-orange/15 text-brand-orange whitespace-nowrap"
+                              title={t('keys.sharedTooltip', { peers: tok.shared_peers.join(', ') })}
+                            >
+                              {t('keys.sharedBadge', { count: tok.shared_peers.length })}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-2.5 pr-3 font-mono">
                         <div className="truncate" title={tok.last_peer_ip || '-'}>

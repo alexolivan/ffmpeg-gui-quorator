@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-23
+
+### Added
+- **Non-Blocking Multi-Peer Token Reuse Guard (`internal/store`, `internal/rpc`, `cmd/ffmpeg-gui-quorator`, `WitnessKeysView.tsx`)**:
+  - Added an in-memory 90s rolling-window detector (`shared_peers`) that flags tokens simultaneously used by 2 or more distinct peer IPs without rejecting RPCs or triggering false positives on DHCP IP changes.
+  - Added rate-limited structured warning logging (60s cooldown per token) in the RPC handler, `[SHARED:N]` marker in `ffmpeg-gui-quorator token list`, and an amber `SHARED (N IPs)` badge with peer tooltip in the Desktop `Witness Keys` table.
+
+### Changed
+- **1-Token-Per-Node UX (`frontend/src/i18n/`, `GenerateTokenModal.tsx`)**:
+  - Updated `en`/`es`/`ca` copy across `GenerateTokenModal` and `WitnessKeysView` to state clearly that each Join Token belongs to a single `ffmpeg-gui` node, and cleared the prefilled `Studio-Cluster` alias default.
+
 ## [0.2.2] - 2026-12-23
 
 ### Fixed

@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/alexolivan/ffmpeg-gui-quorator/internal/crypto"
@@ -17,7 +18,10 @@ import (
 	"github.com/alexolivan/ffmpeg-gui-quorator/internal/version"
 )
 
-const maxRPCPayloadBytes = 64 * 1024
+const (
+	maxRPCPayloadBytes  = 64 * 1024
+	sharedWarnCooldown  = 60 * time.Second
+)
 
 // Dependencies provides the core subsystems required by the RPC handler.
 type Dependencies struct {
@@ -41,7 +45,10 @@ func NewHandler(deps Dependencies) http.Handler {
 		deps.StartedAt = deps.NowFn()
 	}
 
-	h := &handler{deps: deps}
+	h := &handler{
+		deps:           deps,
+		lastSharedWarn: make(map[string]time.Time),
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/peer-federation/v1/rpc", h.handleRPC)
 	mux.HandleFunc("/api/peers/rpc", h.handleRPC)
@@ -50,7 +57,9 @@ func NewHandler(deps Dependencies) http.Handler {
 }
 
 type handler struct {
-	deps Dependencies
+	deps           Dependencies
+	warnMu         sync.Mutex
+	lastSharedWarn map[string]time.Time
 }
 
 func (h *handler) handleHealthz(w http.ResponseWriter, r *http.Request) {
@@ -127,7 +136,9 @@ func (h *handler) handleRPC(w http.ResponseWriter, r *http.Request) {
 
 	action, _ := reqPayload["action"].(string)
 	candidateID := firstString(reqPayload["candidate_node_id"], reqPayload["node_id"])
-	h.deps.Store.RecordUsage(tokenID, remoteIP, candidateID)
+	if sharedPeers := h.deps.Store.RecordUsage(tokenID, remoteIP, candidateID); len(sharedPeers) >= 2 {
+		h.warnSharedToken(tokenID, sharedPeers, now)
+	}
 
 	nodeID := h.deps.Store.NodeID()
 	var resPayload map[string]any
@@ -208,6 +219,22 @@ func (h *handler) handleRPC(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, encResp)
+}
+
+func (h *handler) warnSharedToken(tokenID string, sharedPeers []string, now time.Time) {
+	h.warnMu.Lock()
+	last := h.lastSharedWarn[tokenID]
+	if !last.IsZero() && now.Sub(last) < sharedWarnCooldown {
+		h.warnMu.Unlock()
+		return
+	}
+	h.lastSharedWarn[tokenID] = now
+	h.warnMu.Unlock()
+	h.deps.Logger.Warn(
+		"witness token used simultaneously by multiple peers; issue one dedicated token per ffmpeg-gui node",
+		"token_id", tokenID,
+		"peers", sharedPeers,
+	)
 }
 
 func parseVoteRequest(m map[string]any) election.VoteRequest {

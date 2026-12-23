@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -20,6 +21,8 @@ const (
 	StatusActive    = "active"
 	StatusSuspended = "suspended"
 	StatusRevoked   = "revoked"
+
+	sharedPeerWindow = 90 * time.Second
 )
 
 // Sentinel errors returned by StateStore operations.
@@ -37,9 +40,10 @@ type WitnessToken struct {
 	SecretKey       string `json:"secret_key"`
 	Status          string `json:"status"`
 	CreatedAt       string `json:"created_at"`
-	LastUsedAt      string `json:"last_used_at,omitempty"`
-	LastPeerIP      string `json:"last_peer_ip,omitempty"`
-	LastCandidateID string `json:"last_candidate_id,omitempty"`
+	LastUsedAt      string   `json:"last_used_at,omitempty"`
+	LastPeerIP      string   `json:"last_peer_ip,omitempty"`
+	LastCandidateID string   `json:"last_candidate_id,omitempty"`
+	SharedPeers     []string `json:"shared_peers,omitempty"`
 }
 
 // TokenView is the sanitized public representation of a WitnessToken (never exposes SecretKey).
@@ -49,9 +53,10 @@ type TokenView struct {
 	Endpoint        string `json:"endpoint"`
 	Status          string `json:"status"`
 	CreatedAt       string `json:"created_at"`
-	LastUsedAt      string `json:"last_used_at,omitempty"`
-	LastPeerIP      string `json:"last_peer_ip,omitempty"`
-	LastCandidateID string `json:"last_candidate_id,omitempty"`
+	LastUsedAt      string   `json:"last_used_at,omitempty"`
+	LastPeerIP      string   `json:"last_peer_ip,omitempty"`
+	LastCandidateID string   `json:"last_candidate_id,omitempty"`
+	SharedPeers     []string `json:"shared_peers,omitempty"`
 }
 
 type persistedState struct {
@@ -65,6 +70,8 @@ type StateStore struct {
 	filePath     string
 	state        persistedState
 	lastDiskSync map[string]time.Time
+	recentPeers  map[string]map[string]time.Time
+	nowFn        func() time.Time
 }
 
 // Open loads <dataDir>/state.json or initializes it with a new persistent UUIDv4.
@@ -79,6 +86,8 @@ func Open(dataDir string) (*StateStore, error) {
 	s := &StateStore{
 		filePath:     path,
 		lastDiskSync: make(map[string]time.Time),
+		recentPeers:  make(map[string]map[string]time.Time),
+		nowFn:        time.Now,
 	}
 
 	raw, err := os.ReadFile(path)
@@ -173,9 +182,12 @@ func (s *StateStore) CreateToken(alias, endpoint, witnessName string) (TokenView
 func (s *StateStore) ListTokens() []TokenView {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	now := s.nowUTC()
 	out := make([]TokenView, len(s.state.Tokens))
 	for i, tok := range s.state.Tokens {
-		out[i] = toView(tok)
+		view := toView(tok)
+		view.SharedPeers = s.sharedPeersRLocked(tok.TokenID, now)
+		out[i] = view
 	}
 	return out
 }
@@ -272,12 +284,14 @@ func (s *StateStore) DeleteToken(tokenID string) error {
 		return err
 	}
 	delete(s.lastDiskSync, tokenID)
+	delete(s.recentPeers, tokenID)
 	return nil
 }
 
-// RecordUsage updates last_used_at, last_peer_ip, and last_candidate_id in RAM and persists periodically.
-func (s *StateStore) RecordUsage(tokenID, peerIP, candidateID string) {
-	now := time.Now().UTC()
+// RecordUsage updates last_used_at, last_peer_ip, and last_candidate_id in RAM, persists periodically,
+// and returns a sorted list of peer IPs if two or more distinct peers used this token within sharedPeerWindow.
+func (s *StateStore) RecordUsage(tokenID, peerIP, candidateID string) []string {
+	now := s.nowUTC()
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -290,6 +304,17 @@ func (s *StateStore) RecordUsage(tokenID, peerIP, candidateID string) {
 		tok.LastUsedAt = now.Format(time.RFC3339)
 		if peerIP != "" {
 			tok.LastPeerIP = peerIP
+			seen := s.recentPeers[tokenID]
+			if seen == nil {
+				seen = make(map[string]time.Time)
+				s.recentPeers[tokenID] = seen
+			}
+			seen[peerIP] = now
+			for ip, ts := range seen {
+				if now.Sub(ts) > sharedPeerWindow {
+					delete(seen, ip)
+				}
+			}
 		}
 		if candidateID != "" {
 			tok.LastCandidateID = candidateID
@@ -301,8 +326,36 @@ func (s *StateStore) RecordUsage(tokenID, peerIP, candidateID string) {
 				s.lastDiskSync[tokenID] = now
 			}
 		}
-		return
+		return s.sharedPeersRLocked(tokenID, now)
 	}
+	return nil
+}
+
+func (s *StateStore) nowUTC() time.Time {
+	if s.nowFn != nil {
+		return s.nowFn().UTC()
+	}
+	return time.Now().UTC()
+}
+
+// sharedPeersRLocked returns sorted active peer IPs when >= 2 peers used tokenID within sharedPeerWindow.
+// Safe to call under either RLock or Lock because it never mutates s.recentPeers.
+func (s *StateStore) sharedPeersRLocked(tokenID string, now time.Time) []string {
+	seen := s.recentPeers[tokenID]
+	if len(seen) < 2 {
+		return nil
+	}
+	var active []string
+	for ip, ts := range seen {
+		if now.Sub(ts) <= sharedPeerWindow {
+			active = append(active, ip)
+		}
+	}
+	if len(active) < 2 {
+		return nil
+	}
+	sort.Strings(active)
+	return active
 }
 
 func (s *StateStore) saveLocked() error {

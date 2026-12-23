@@ -392,8 +392,12 @@ func cmdToken(args []string) error {
 		tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 		fmt.Fprintln(tw, "TOKEN_ID\tALIAS\tSTATUS\tLAST_PEER_IP\tLAST_CANDIDATE\tLAST_USED")
 		for _, tok := range tokens {
+			peerCol := emptyDash(tok.LastPeerIP)
+			if len(tok.SharedPeers) >= 2 {
+				peerCol = fmt.Sprintf("%s [SHARED:%d]", peerCol, len(tok.SharedPeers))
+			}
 			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n",
-				tok.TokenID, tok.Alias, tok.Status, emptyDash(tok.LastPeerIP), emptyDash(tok.LastCandidateID), emptyDash(tok.LastUsedAt))
+				tok.TokenID, tok.Alias, tok.Status, peerCol, emptyDash(tok.LastCandidateID), emptyDash(tok.LastUsedAt))
 		}
 		return tw.Flush()
 
