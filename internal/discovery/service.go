@@ -47,13 +47,22 @@ type BeaconPayload struct {
 	TokenIDs        []string `json:"token_ids"`
 }
 
+// ContenderResult describes the outcome of a single unicast announce attempt.
+type ContenderResult struct {
+	URL   string `json:"url"`
+	Host  string `json:"host"`
+	OK    bool   `json:"ok"`
+	Error string `json:"error,omitempty"`
+}
+
 // AnnounceReport summarizes the outcome of a manual or automated announcement cycle.
 type AnnounceReport struct {
-	BeaconSent          bool     `json:"beacon_sent"`
-	ContendersAttempted int      `json:"contenders_attempted"`
-	ContendersSucceeded int      `json:"contenders_succeeded"`
-	LocalIPs            []string `json:"local_ips"`
-	Errors              []string `json:"errors,omitempty"`
+	BeaconSent          bool              `json:"beacon_sent"`
+	ContendersAttempted int               `json:"contenders_attempted"`
+	ContendersSucceeded int               `json:"contenders_succeeded"`
+	LocalIPs            []string          `json:"local_ips"`
+	Results             []ContenderResult `json:"results,omitempty"`
+	Errors              []string          `json:"errors,omitempty"`
 }
 
 // Dependencies provides read-only runtime access to witness identity, tokens, and config.
@@ -71,14 +80,15 @@ type Service struct {
 	deps       Dependencies
 	httpClient *http.Client
 
-	mu       sync.Mutex
-	running  bool
-	cancel   context.CancelFunc
-	wg       sync.WaitGroup
-	udpConn  *net.UDPConn
-	canRecv  bool
-	lastIPs  []string
-	reloadCh chan struct{}
+	mu                  sync.Mutex
+	running             bool
+	cancel              context.CancelFunc
+	wg                  sync.WaitGroup
+	udpConn             *net.UDPConn
+	canRecv             bool
+	lastIPs             []string
+	lastContenderErrors map[string]string
+	reloadCh            chan struct{}
 }
 
 // New constructs a discovery Service.
@@ -93,15 +103,30 @@ func New(deps Dependencies) *Service {
 		deps.BcastFn = netutil.DetectBroadcastAddrs
 	}
 	return &Service{
-		deps:     deps,
-		reloadCh: make(chan struct{}, 1),
+		deps:                deps,
+		reloadCh:            make(chan struct{}, 1),
+		lastContenderErrors: make(map[string]string),
 		httpClient: &http.Client{
-			Timeout: 3 * time.Second,
+			Timeout: 8 * time.Second,
 			Transport: &http.Transport{
 				TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
 			},
 		},
 	}
+}
+
+// ContenderErrors returns a snapshot of the last unicast announce error per contender host.
+func (s *Service) ContenderErrors() map[string]string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.lastContenderErrors) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(s.lastContenderErrors))
+	for k, v := range s.lastContenderErrors {
+		out[k] = v
+	}
+	return out
 }
 
 // Start launches the beacon broadcaster, optional UDP query responder, and DHCP IP watcher.
@@ -204,10 +229,23 @@ func (s *Service) AnnounceNow() AnnounceReport {
 	}
 
 	if len(cfg.Discovery.Contenders) > 0 {
-		attempted, succeeded, errs := s.sendUnicastAnnounces(cfg, ips)
+		attempted, succeeded, results, errs := s.sendUnicastAnnounces(cfg, ips)
 		report.ContendersAttempted = attempted
 		report.ContendersSucceeded = succeeded
+		report.Results = results
 		report.Errors = append(report.Errors, errs...)
+		if len(errs) > 0 {
+			s.deps.Logger.Warn("unicast announce completed with failures",
+				"succeeded", succeeded,
+				"attempted", attempted,
+				"errors", strings.Join(errs, " | "),
+			)
+		} else {
+			s.deps.Logger.Info("unicast announce completed",
+				"succeeded", succeeded,
+				"attempted", attempted,
+			)
+		}
 	}
 	return report
 }
@@ -288,10 +326,33 @@ func (s *Service) sendBeacon(target *net.UDPAddr, port int) error {
 	return nil
 }
 
-func (s *Service) sendUnicastAnnounces(cfg *config.Config, ips []string) (attempted, succeeded int, errs []string) {
+func formatAnnounceError(err error, statusCode int) string {
+	if statusCode > 0 {
+		return fmt.Sprintf("HTTP %d", statusCode)
+	}
+	if err == nil {
+		return ""
+	}
+	msg := err.Error()
+	lower := strings.ToLower(msg)
+	switch {
+	case strings.Contains(lower, "context deadline exceeded"), strings.Contains(lower, "timeout"):
+		return "timeout (8s)"
+	case strings.Contains(lower, "connection refused"):
+		return "connection refused"
+	case strings.Contains(lower, "no route to host"):
+		return "no route to host"
+	case strings.Contains(lower, "network is unreachable"):
+		return "network unreachable"
+	default:
+		return msg
+	}
+}
+
+func (s *Service) sendUnicastAnnounces(cfg *config.Config, ips []string) (attempted, succeeded int, results []ContenderResult, errs []string) {
 	tokens := s.deps.Store.ActiveTokens()
 	if len(tokens) == 0 {
-		return 0, 0, nil
+		return 0, 0, nil, nil
 	}
 
 	payload := map[string]any{
@@ -327,21 +388,21 @@ func (s *Service) sendUnicastAnnounces(cfg *config.Config, ips []string) (attemp
 
 		endpoint := baseURL + AnnouncePath
 		matched := false
-		lastErr := ""
+		lastReason := ""
 		for _, tok := range orderedTokens {
 			pkg, err := crypto.EncryptPayload(payload, tok.SecretKey, time.Now().UTC())
 			if err != nil {
-				lastErr = fmt.Sprintf("%s (%s): encrypt: %v", baseURL, tok.TokenID, err)
+				lastReason = formatAnnounceError(err, 0)
 				continue
 			}
 			body, err := json.Marshal(pkg)
 			if err != nil {
-				lastErr = fmt.Sprintf("%s (%s): marshal: %v", baseURL, tok.TokenID, err)
+				lastReason = formatAnnounceError(err, 0)
 				continue
 			}
 			req, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(body))
 			if err != nil {
-				lastErr = fmt.Sprintf("%s (%s): request: %v", baseURL, tok.TokenID, err)
+				lastReason = formatAnnounceError(err, 0)
 				continue
 			}
 			req.Header.Set("Content-Type", "application/json")
@@ -349,7 +410,7 @@ func (s *Service) sendUnicastAnnounces(cfg *config.Config, ips []string) (attemp
 
 			resp, err := s.httpClient.Do(req)
 			if err != nil {
-				lastErr = fmt.Sprintf("%s (%s): %v", baseURL, tok.TokenID, err)
+				lastReason = formatAnnounceError(err, 0)
 				continue
 			}
 			_, _ = io.Copy(io.Discard, resp.Body)
@@ -360,13 +421,30 @@ func (s *Service) sendUnicastAnnounces(cfg *config.Config, ips []string) (attemp
 				matched = true
 				break
 			}
-			lastErr = fmt.Sprintf("%s (%s): HTTP %d", baseURL, tok.TokenID, resp.StatusCode)
+			lastReason = formatAnnounceError(nil, resp.StatusCode)
 		}
-		if !matched && lastErr != "" {
-			errs = append(errs, lastErr)
+
+		if matched {
+			results = append(results, ContenderResult{URL: baseURL, Host: host, OK: true})
+			if host != "" {
+				s.mu.Lock()
+				delete(s.lastContenderErrors, host)
+				s.mu.Unlock()
+			}
+		} else {
+			if lastReason == "" {
+				lastReason = "unknown error"
+			}
+			results = append(results, ContenderResult{URL: baseURL, Host: host, OK: false, Error: lastReason})
+			errs = append(errs, fmt.Sprintf("%s (%s)", baseURL, lastReason))
+			if host != "" {
+				s.mu.Lock()
+				s.lastContenderErrors[host] = lastReason
+				s.mu.Unlock()
+			}
 		}
 	}
-	return attempted, succeeded, errs
+	return attempted, succeeded, results, errs
 }
 
 func (s *Service) listenQueries(ctx context.Context, conn *net.UDPConn) {

@@ -5,10 +5,20 @@ import { GenerateTokenModal } from './GenerateTokenModal';
 
 interface WitnessKeysViewProps {
   tokens: TokenView[];
+  contenderErrors: Record<string, string>;
   suggestedEndpoints: string[];
   onGenerateToken: (alias: string, endpoint: string) => Promise<GenerateTokenResult>;
   onSetStatus: (tokenID: string, status: string) => Promise<void>;
   onDeleteToken: (tokenID: string) => Promise<void>;
+}
+
+const LIVE_THRESHOLD_MS = 45_000;
+
+function isPeerLive(iso?: string): boolean | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return Date.now() - d.getTime() <= LIVE_THRESHOLD_MS;
 }
 
 function formatShortTimestamp(iso?: string): string {
@@ -20,6 +30,7 @@ function formatShortTimestamp(iso?: string): string {
 
 export function WitnessKeysView({
   tokens,
+  contenderErrors,
   suggestedEndpoints,
   onGenerateToken,
   onSetStatus,
@@ -116,6 +127,17 @@ export function WitnessKeysView({
                               {t('keys.sharedBadge', { count: tok.shared_peers.length })}
                             </span>
                           )}
+                          {tok.last_peer_ip && contenderErrors[tok.last_peer_ip] && (
+                            <span
+                              className="inline-block text-[10px] font-mono px-2 py-0.5 rounded-full border border-brand-orange/50 bg-brand-orange/15 text-brand-orange whitespace-nowrap"
+                              title={t('keys.unreachableTooltip', {
+                                ip: tok.last_peer_ip,
+                                error: contenderErrors[tok.last_peer_ip],
+                              })}
+                            >
+                              {t('keys.unreachableBadge')}
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="py-2.5 pr-3 font-mono">
@@ -128,9 +150,29 @@ export function WitnessKeysView({
                       </td>
                       <td
                         className="py-2.5 pr-3 font-mono text-[11px] text-[var(--text-secondary)] whitespace-nowrap"
-                        title={tok.last_used_at || '-'}
+                        title={
+                          (() => {
+                            const live = isPeerLive(tok.last_used_at);
+                            if (live === true) return `${t('keys.peerOnline')} — ${tok.last_used_at}`;
+                            if (live === false) return `${t('keys.peerOffline')} — ${tok.last_used_at}`;
+                            return '-';
+                          })()
+                        }
                       >
-                        {formatShortTimestamp(tok.last_used_at)}
+                        {tok.last_used_at ? (
+                          <span className="inline-flex items-center gap-1.5">
+                            <span
+                              className={`w-2 h-2 rounded-full shrink-0 ${
+                                isPeerLive(tok.last_used_at)
+                                  ? 'bg-brand-lime'
+                                  : 'bg-brand-orange/70'
+                              }`}
+                            />
+                            <span>{formatShortTimestamp(tok.last_used_at)}</span>
+                          </span>
+                        ) : (
+                          '-'
+                        )}
                       </td>
                       <td className="py-2.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">

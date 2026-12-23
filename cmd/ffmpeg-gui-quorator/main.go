@@ -250,9 +250,17 @@ func cmdStatus(args []string) error {
 		return nil
 	}
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "TRIGGER\tLEADER\tWEIGHT\tEPOCH\tTTL_REM")
+	fmt.Fprintln(tw, "TRIGGER\tACTIVE_NODE\tWEIGHT\tEPOCH\tTTL_REM")
 	for _, l := range st.Leases {
-		fmt.Fprintf(tw, "%s\t%s\t%d\t%d\t%.2fs / %.0fs\n", l.TriggerKey, l.LeaderNodeID, l.LeaderWeight, l.Epoch, l.LeaseRemainingSeconds, l.TTLSeconds)
+		nodeCol := l.LeaderNodeID
+		if l.LeaderAlias != "" {
+			shortID := l.LeaderNodeID
+			if len(shortID) > 12 {
+				shortID = shortID[:8] + "…"
+			}
+			nodeCol = fmt.Sprintf("%s (%s)", l.LeaderAlias, shortID)
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%d\t%d\t%.2fs / %.0fs\n", l.TriggerKey, nodeCol, l.LeaderWeight, l.Epoch, l.LeaseRemainingSeconds, l.TTLSeconds)
 	}
 	return tw.Flush()
 }

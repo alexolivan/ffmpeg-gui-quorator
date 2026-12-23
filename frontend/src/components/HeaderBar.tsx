@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../i18n';
 import type { StatusResponse } from '../types/quorator';
@@ -32,17 +31,6 @@ export function HeaderBar({
   busyListener,
 }: HeaderBarProps) {
   const { t, i18n } = useTranslation();
-  const [copiedUuid, setCopiedUuid] = useState(false);
-
-  const handleCopyUuid = async () => {
-    try {
-      await navigator.clipboard.writeText(status.node_id);
-      setCopiedUuid(true);
-      setTimeout(() => setCopiedUuid(false), 1500);
-    } catch {
-      // Clipboard may be unavailable in restricted environments.
-    }
-  };
 
   return (
     <header className="glass-card shrink-0 px-4 py-3 mb-3 flex flex-col gap-2.5">
@@ -61,16 +49,9 @@ export function HeaderBar({
           </div>
           <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] min-w-0">
             <span className="shrink-0">{t('header.uuid')}:</span>
-            <code className="font-mono truncate max-w-[235px] select-text" title={status.node_id}>
+            <code className="font-mono truncate max-w-[260px] select-text" title={status.node_id}>
               {status.node_id}
             </code>
-            <button
-              type="button"
-              onClick={handleCopyUuid}
-              className="shrink-0 px-1.5 py-0 text-[10px] rounded border border-[var(--glass-border)] hover:border-brand-lime/50 text-[var(--text-primary)] cursor-pointer"
-            >
-              {copiedUuid ? t('app.copied') : t('app.copy')}
-            </button>
           </div>
         </div>
 

@@ -22,8 +22,9 @@ type StatusResponse struct {
 	TokensActive  int                      `json:"tokens_active"`
 	BeaconEnabled bool                     `json:"beacon_enabled"`
 	BeaconPort    int                      `json:"beacon_port"`
-	Contenders    []string                 `json:"contenders"`
-	LocalIPs      []string                 `json:"local_ips"`
+	Contenders      []string                 `json:"contenders"`
+	ContenderErrors map[string]string        `json:"contender_errors,omitempty"`
+	LocalIPs        []string                 `json:"local_ips"`
 	Leases        []election.LeaseSnapshot `json:"leases"`
 	RecentEvents  []election.VoterEvent    `json:"recent_events"`
 }

@@ -59,6 +59,7 @@ export interface StatusResponse {
   beacon_enabled: boolean;
   beacon_port: number;
   contenders: string[];
+  contender_errors?: Record<string, string>;
   local_ips: string[];
   leases: LeaseSnapshot[];
   recent_events: VoterEvent[];
@@ -87,11 +88,19 @@ export interface DesktopSettingsDTO {
   contenders: string[];
 }
 
+export interface ContenderResult {
+  url: string;
+  host: string;
+  ok: boolean;
+  error?: string;
+}
+
 export interface AnnounceReport {
   beacon_sent: boolean;
   contenders_attempted: number;
   contenders_succeeded: number;
   local_ips: string[];
+  results?: ContenderResult[];
   errors?: string[];
 }
 

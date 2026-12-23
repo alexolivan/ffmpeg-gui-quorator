@@ -446,24 +446,29 @@ func (q *Quorator) Status() control.StatusResponse {
 		}
 	}
 
+	var contenderErrs map[string]string
+	if q.discSvc != nil {
+		contenderErrs = q.discSvc.ContenderErrors()
+	}
 	return control.StatusResponse{
-		Name:          cfg.Witness.Name,
-		NodeID:        nodeID,
-		Version:       version.Version,
-		Running:       running,
-		ListenAddr:    cfg.ListenAddr(),
-		Scheme:        cfg.Scheme(),
-		TLSMode:       cfg.TLS.Mode,
-		DataDir:       cfg.Storage.DataDir,
-		UptimeSeconds: uptime,
-		TokensTotal:   tot,
-		TokensActive:  act,
-		BeaconEnabled: cfg.Discovery.BeaconEnabled,
-		BeaconPort:    cfg.Discovery.BeaconPort,
-		Contenders:    cfg.Discovery.Contenders,
-		LocalIPs:      netutil.DetectLocalIPs(),
-		Leases:        election.SortedLeases(st.Leases),
-		RecentEvents:  st.RecentEvents,
+		Name:            cfg.Witness.Name,
+		NodeID:          nodeID,
+		Version:         version.Version,
+		Running:         running,
+		ListenAddr:      cfg.ListenAddr(),
+		Scheme:          cfg.Scheme(),
+		TLSMode:         cfg.TLS.Mode,
+		DataDir:         cfg.Storage.DataDir,
+		UptimeSeconds:   uptime,
+		TokensTotal:     tot,
+		TokensActive:    act,
+		BeaconEnabled:   cfg.Discovery.BeaconEnabled,
+		BeaconPort:      cfg.Discovery.BeaconPort,
+		Contenders:      cfg.Discovery.Contenders,
+		ContenderErrors: contenderErrs,
+		LocalIPs:        netutil.DetectLocalIPs(),
+		Leases:          election.SortedLeases(st.Leases),
+		RecentEvents:    st.RecentEvents,
 	}
 }
 

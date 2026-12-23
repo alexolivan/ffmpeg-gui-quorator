@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-23
+
+### Added
+- **Peer Keys Liveness & Unicast Connectivity Indicators (`internal/discovery`, `internal/control`, `WitnessKeysView.tsx`, `en`/`es`/`ca`)**:
+  - Added per-contender structured `results` and concise error formatting (`timeout (8s)`, `connection refused`, etc.) with `httpClient.Timeout` raised to `8s` and `slog` logging on `AnnounceNow`.
+  - Exposed `contender_errors` in `StatusResponse`, added a live/stale dot (`<= 45s` vs `> 45s`) next to `Last Seen`, and displayed an `UNREACHABLE` warning badge with hover details when a peer's last unicast announce fails.
+- **Readable `Announce Now` Summary (`SettingsView.tsx`)**: Replaced raw error strings in the Settings footer with a concise partial-failure summary listing failed hosts and reasons.
+- **CLI Human Alias (`cmd/ffmpeg-gui-quorator/main.go`)**: Updated `status` lease table header to `ACTIVE_NODE` and displayed `<alias> (<short-id>)`.
+
+### Changed
+- **Key Status Naming (`frontend/src/i18n/`, `HeaderBar.tsx`)**: Renamed key status `ACTIVE` → `ENABLED` (`HABILITADA`) and button `Activate` → `Enable` so `ACTIVE` exclusively denotes the cluster lease holder; removed the redundant `Copy` button next to `Witness UUID` in the header.
+- **Safe Non-Interactive Installer (`scripts/install.sh`)**: Preserved an existing `quorator.conf` by default under `--yes` (added `--force-config` to explicitly overwrite) and updated the token creation example alias to `node1`.
+
 ## [0.4.1] - 2026-12-23
 
 ### Fixed

@@ -70,16 +70,25 @@ export function SettingsView({ settings, onSave, onRegenerateCert, onAnnounceNow
     setFeedback(null);
     try {
       const rep = await onAnnounceNow();
+      const hasErrors = Boolean(rep.errors && rep.errors.length > 0);
+      const failedItems = (rep.results || [])
+        .filter((r) => !r.ok)
+        .map((r) => `${r.host || r.url}${r.error ? ` (${r.error})` : ''}`);
+      const failedSummary = failedItems.length > 0 ? failedItems.join(', ') : (rep.errors || []).join(', ');
       setFeedback({
-        ok: !(rep.errors && rep.errors.length > 0),
-        msg:
-          rep.errors && rep.errors.length > 0
-            ? rep.errors.join(' | ')
-            : t('settings.announcedOk', {
-                beacon: rep.beacon_sent ? 'OK' : 'OFF',
-                ok: rep.contenders_succeeded,
-                total: rep.contenders_attempted,
-              }),
+        ok: !hasErrors,
+        msg: hasErrors
+          ? t('settings.announcedPartial', {
+              beacon: rep.beacon_sent ? 'OK' : 'OFF',
+              ok: rep.contenders_succeeded,
+              total: rep.contenders_attempted,
+              failed: failedSummary,
+            })
+          : t('settings.announcedOk', {
+              beacon: rep.beacon_sent ? 'OK' : 'OFF',
+              ok: rep.contenders_succeeded,
+              total: rep.contenders_attempted,
+            }),
       });
     } catch (err) {
       setFeedback({ ok: false, msg: err instanceof Error ? err.message : String(err) });

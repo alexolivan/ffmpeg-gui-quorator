@@ -18,6 +18,7 @@ Options:
   --name <name>         Witness display name (default: Quorator-Witness)
   --beacon <true|false> Enable LAN UDP beacon on port 59990 (default: true)
   --contenders <urls>   Optional comma-separated ffmpeg-gui URLs for unicast announce
+  --force-config        Overwrite an existing quorator.conf (preserved by default)
   -y, --yes             Non-interactive mode (accept defaults / CLI flags)
   -h, --help            Show this help message
 EOF
@@ -33,6 +34,7 @@ TLS_CERT=""
 TLS_KEY=""
 BEACON_ENABLED="true"
 CONTENDERS=""
+FORCE_CONFIG=false
 
 NAME_SET=false
 BIND_SET=false
@@ -51,6 +53,7 @@ while [[ "$#" -gt 0 ]]; do
         --name) WITNESS_NAME="$2"; NAME_SET=true; shift 2 ;;
         --beacon) BEACON_ENABLED="${2,,}"; shift 2 ;;
         --contenders) CONTENDERS="$2"; shift 2 ;;
+        --force-config) FORCE_CONFIG=true; shift ;;
         -y|--yes) ASSUME_YES=true; shift ;;
         -h|--help) show_help; exit 0 ;;
         *) echo "Unknown parameter: $1" >&2; show_help; exit 1 ;;
@@ -152,9 +155,14 @@ if [ "$MODE" = "system" ]; then
     install -m 0755 "$BIN_SRC" "$BIN_DEST"
 
     WRITE_CONF=true
-    if [ -f "$CONF_FILE" ] && [ "$ASSUME_YES" = false ]; then
-        read -rp "Existing $CONF_FILE found. Overwrite? [y/N]: " ow || ow="n"
-        [[ ! "$ow" =~ ^[yY]([eE][sS])?$ ]] && WRITE_CONF=false
+    if [ -f "$CONF_FILE" ] && [ "$FORCE_CONFIG" = false ]; then
+        if [ "$ASSUME_YES" = true ]; then
+            echo "--> Preserving existing $CONF_FILE (use --force-config to overwrite)."
+            WRITE_CONF=false
+        else
+            read -rp "Existing $CONF_FILE found. Overwrite? [y/N]: " ow || ow="n"
+            [[ ! "$ow" =~ ^[yY]([eE][sS])?$ ]] && WRITE_CONF=false
+        fi
     fi
 
     if [ "$WRITE_CONF" = true ]; then
@@ -212,9 +220,14 @@ else
     install -m 0755 "$BIN_SRC" "$BIN_DEST"
 
     WRITE_CONF=true
-    if [ -f "$CONF_FILE" ] && [ "$ASSUME_YES" = false ]; then
-        read -rp "Existing $CONF_FILE found. Overwrite? [y/N]: " ow || ow="n"
-        [[ ! "$ow" =~ ^[yY]([eE][sS])?$ ]] && WRITE_CONF=false
+    if [ -f "$CONF_FILE" ] && [ "$FORCE_CONFIG" = false ]; then
+        if [ "$ASSUME_YES" = true ]; then
+            echo "--> Preserving existing $CONF_FILE (use --force-config to overwrite)."
+            WRITE_CONF=false
+        else
+            read -rp "Existing $CONF_FILE found. Overwrite? [y/N]: " ow || ow="n"
+            [[ ! "$ow" =~ ^[yY]([eE][sS])?$ ]] && WRITE_CONF=false
+        fi
     fi
 
     if [ "$WRITE_CONF" = true ]; then
@@ -283,7 +296,7 @@ echo "  Data:   $DATA_DIR"
 echo "  Unit:   $UNIT_DEST"
 echo ""
 echo "Next step — generate a Join Token for ffmpeg-gui:"
-echo "  $BIN_DEST token create --alias Studio-Cluster"
+echo "  $BIN_DEST token create --alias node1"
 echo "Check live status:"
 echo "  $BIN_DEST status"
 echo "================================================================="

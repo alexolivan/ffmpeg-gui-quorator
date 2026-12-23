@@ -111,6 +111,7 @@ export function App() {
         {activeTab === 'keys' && (
           <WitnessKeysView
             tokens={snap.tokens}
+            contenderErrors={snap.status.contender_errors || {}}
             suggestedEndpoints={snap.endpoints.endpoints}
             onGenerateToken={async (alias, endpoint) => {
               const res = await wailsClient.generateToken(alias, endpoint);
