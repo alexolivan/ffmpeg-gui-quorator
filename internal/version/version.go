@@ -2,7 +2,7 @@
 package version
 
 // Version is the semantic version of ffmpeg-gui-quorator.
-const Version = "0.4.0"
+const Version = "0.4.1"
 
 // Build metadata injected via -ldflags during release builds.
 var (

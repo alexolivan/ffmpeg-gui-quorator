@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"reflect"
 	"sort"
 	"strings"
@@ -307,22 +308,40 @@ func (s *Service) sendUnicastAnnounces(cfg *config.Config, ips []string) (attemp
 		if baseURL == "" {
 			continue
 		}
-		endpoint := baseURL + AnnouncePath
+		attempted++
+		host := ""
+		if u, err := url.Parse(baseURL); err == nil {
+			host = u.Hostname()
+		}
+		orderedTokens := make([]store.WitnessToken, 0, len(tokens))
 		for _, tok := range tokens {
-			attempted++
+			if host != "" && tok.LastPeerIP != "" && tok.LastPeerIP == host {
+				orderedTokens = append(orderedTokens, tok)
+			}
+		}
+		for _, tok := range tokens {
+			if host == "" || tok.LastPeerIP == "" || tok.LastPeerIP != host {
+				orderedTokens = append(orderedTokens, tok)
+			}
+		}
+
+		endpoint := baseURL + AnnouncePath
+		matched := false
+		lastErr := ""
+		for _, tok := range orderedTokens {
 			pkg, err := crypto.EncryptPayload(payload, tok.SecretKey, time.Now().UTC())
 			if err != nil {
-				errs = append(errs, fmt.Sprintf("%s (%s): encrypt: %v", baseURL, tok.TokenID, err))
+				lastErr = fmt.Sprintf("%s (%s): encrypt: %v", baseURL, tok.TokenID, err)
 				continue
 			}
 			body, err := json.Marshal(pkg)
 			if err != nil {
-				errs = append(errs, fmt.Sprintf("%s (%s): marshal: %v", baseURL, tok.TokenID, err))
+				lastErr = fmt.Sprintf("%s (%s): marshal: %v", baseURL, tok.TokenID, err)
 				continue
 			}
 			req, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(body))
 			if err != nil {
-				errs = append(errs, fmt.Sprintf("%s (%s): request: %v", baseURL, tok.TokenID, err))
+				lastErr = fmt.Sprintf("%s (%s): request: %v", baseURL, tok.TokenID, err)
 				continue
 			}
 			req.Header.Set("Content-Type", "application/json")
@@ -330,7 +349,7 @@ func (s *Service) sendUnicastAnnounces(cfg *config.Config, ips []string) (attemp
 
 			resp, err := s.httpClient.Do(req)
 			if err != nil {
-				errs = append(errs, fmt.Sprintf("%s (%s): %v", baseURL, tok.TokenID, err))
+				lastErr = fmt.Sprintf("%s (%s): %v", baseURL, tok.TokenID, err)
 				continue
 			}
 			_, _ = io.Copy(io.Discard, resp.Body)
@@ -338,9 +357,13 @@ func (s *Service) sendUnicastAnnounces(cfg *config.Config, ips []string) (attemp
 
 			if resp.StatusCode == http.StatusOK {
 				succeeded++
-			} else {
-				errs = append(errs, fmt.Sprintf("%s (%s): HTTP %d", baseURL, tok.TokenID, resp.StatusCode))
+				matched = true
+				break
 			}
+			lastErr = fmt.Sprintf("%s (%s): HTTP %d", baseURL, tok.TokenID, resp.StatusCode)
+		}
+		if !matched && lastErr != "" {
+			errs = append(errs, lastErr)
 		}
 	}
 	return attempted, succeeded, errs

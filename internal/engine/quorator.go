@@ -218,6 +218,7 @@ func (q *Quorator) startRPCLocked() error {
 
 	srv := &http.Server{
 		Handler:           rpcHandler,
+		ErrorLog:          slog.NewLogLogger(q.logger.Handler(), slog.LevelDebug),
 		ReadHeaderTimeout: 3 * time.Second,
 		ReadTimeout:       5 * time.Second,
 		WriteTimeout:      5 * time.Second,

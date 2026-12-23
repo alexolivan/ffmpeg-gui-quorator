@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-12-23
+
+### Fixed
+- **Per-Node Multi-Token Unicast Announce (`internal/discovery/service.go`)**: Prioritized tokens matching the contender hostname via `LastPeerIP`, counted `attempted`/`succeeded` once per contender URL, and stopped on the first `200 OK` so sibling node tokens no longer emit spurious `HTTP 401` errors under the 1-token-per-node model.
+- **RPC Server TLS Handshake Log Noise (`internal/engine/quorator.go`)**: Routed `http.Server.ErrorLog` to `slog` at `DEBUG` level so rejected `verify=True` self-signed first-attempt probes from `ffmpeg-gui` do not flood `INFO` logs or stderr.
+
 ## [0.4.0] - 2026-12-23
 
 ### Added

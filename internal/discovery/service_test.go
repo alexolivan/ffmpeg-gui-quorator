@@ -142,3 +142,54 @@ func TestUnicastEncryptedAnnounce(t *testing.T) {
 		t.Fatalf("unexpected received announce: hdr=%q action=%q node=%q", receivedHeader, receivedAction, receivedNodeID)
 	}
 }
+
+func TestUnicastAnnouncePerNodeTokensNoSpurious401(t *testing.T) {
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatalf("store.Open failed: %v", err)
+	}
+	tok1, _, err := st.CreateToken("test1", "https://192.168.100.131:9443", "Quorator-Test")
+	if err != nil {
+		t.Fatalf("CreateToken test1 failed: %v", err)
+	}
+	tok2, _, err := st.CreateToken("test5", "https://192.168.100.131:9443", "Quorator-Test")
+	if err != nil {
+		t.Fatalf("CreateToken test5 failed: %v", err)
+	}
+
+	makeNode := func(expectedTokenID string) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != AnnouncePath || r.Method != http.MethodPost {
+				http.NotFound(w, r)
+				return
+			}
+			if r.Header.Get("X-Peer-Key-ID") != expectedTokenID {
+				http.Error(w, "unknown token", http.StatusUnauthorized)
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"status":"OK"}`))
+		}))
+	}
+
+	srv1 := makeNode(tok1.TokenID)
+	defer srv1.Close()
+	srv2 := makeNode(tok2.TokenID)
+	defer srv2.Close()
+
+	cfg := config.DefaultSystemConfig()
+	cfg.Witness.Name = "Quorator-Test"
+	cfg.Discovery.BeaconEnabled = false
+	cfg.Discovery.Contenders = []string{srv1.URL, srv2.URL}
+
+	svc := New(Dependencies{
+		Store:       st,
+		ConfigFn:    func() *config.Config { return cfg },
+		DetectIPsFn: func() []string { return []string{"192.168.100.131"} },
+	})
+
+	rep := svc.AnnounceNow()
+	if rep.ContendersAttempted != 2 || rep.ContendersSucceeded != 2 || len(rep.Errors) != 0 {
+		t.Fatalf("expected 2/2 with zero errors, got %+v", rep)
+	}
+}
