@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GenerateTokenResult } from '../types/quorator';
+import { ThemedSelect } from './ThemedSelect';
 
 interface GenerateTokenModalProps {
   open: boolean;
@@ -97,27 +98,26 @@ export function GenerateTokenModal({
             </label>
 
             {suggestedEndpoints.length > 0 && (
-              <label className="flex flex-col gap-1 text-xs">
+              <div className="flex flex-col gap-1 text-xs">
                 <span className="text-[var(--text-secondary)]">{t('modal.localIpLabel')}</span>
-                <select
+                <ThemedSelect
+                  ariaLabel={t('modal.localIpLabel')}
                   value={suggestedEndpoints.includes(endpoint) ? endpoint : '__custom__'}
-                  onChange={(e) => {
-                    if (e.target.value !== '__custom__') {
-                      setEndpoint(e.target.value);
+                  onChange={(nextVal) => {
+                    if (nextVal !== '__custom__') {
+                      setEndpoint(nextVal);
                     }
                   }}
-                  className="px-3 py-2 rounded-lg border text-xs font-mono"
-                >
-                  {suggestedEndpoints.map((ep) => (
-                    <option key={ep} value={ep}>
-                      {ep}
-                    </option>
-                  ))}
-                  {!suggestedEndpoints.includes(endpoint) && (
-                    <option value="__custom__">{endpoint}</option>
-                  )}
-                </select>
-              </label>
+                  mono
+                  buttonClassName="px-3 py-2 text-xs"
+                  options={[
+                    ...suggestedEndpoints.map((ep) => ({ value: ep, label: ep })),
+                    ...(!suggestedEndpoints.includes(endpoint)
+                      ? [{ value: '__custom__', label: endpoint }]
+                      : []),
+                  ]}
+                />
+              </div>
             )}
 
             <label className="flex flex-col gap-1 text-xs">

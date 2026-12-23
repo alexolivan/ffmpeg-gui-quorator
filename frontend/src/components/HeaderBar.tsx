@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../i18n';
 import type { StatusResponse } from '../types/quorator';
+import { ThemedSelect } from './ThemedSelect';
 
 export type NavTab = 'quorum' | 'keys' | 'settings';
 
@@ -115,18 +116,18 @@ export function HeaderBar({
             {status.running ? t('header.stop') : t('header.start')}
           </button>
 
-          <select
-            aria-label={t('settings.language')}
+          <ThemedSelect
+            ariaLabel={t('settings.language')}
             value={i18n.language as SupportedLanguage}
-            onChange={(e) => i18n.changeLanguage(e.target.value)}
-            className="px-2 py-1 rounded-lg border text-[11px] font-mono uppercase cursor-pointer"
-          >
-            {SUPPORTED_LANGUAGES.map((lang) => (
-              <option key={lang} value={lang}>
-                {lang.toUpperCase()}
-              </option>
-            ))}
-          </select>
+            onChange={(nextLang) => void i18n.changeLanguage(nextLang)}
+            mono
+            className="min-w-[64px]"
+            buttonClassName="px-2 py-1 text-[11px] uppercase"
+            options={SUPPORTED_LANGUAGES.map((lang) => ({
+              value: lang,
+              label: lang.toUpperCase(),
+            }))}
+          />
         </div>
       </div>
 

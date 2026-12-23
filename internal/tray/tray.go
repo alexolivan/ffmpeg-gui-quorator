@@ -2,6 +2,7 @@ package tray
 
 import (
 	"sync"
+	"time"
 
 	"fyne.io/systray"
 )
@@ -18,16 +19,25 @@ type Manager struct {
 	ready      bool
 	statusItem *systray.MenuItem
 	callbacks  Callbacks
+	endFn      func()
+	quitOnce   sync.Once
 }
 
-// NewManager initializes a Manager and registers the tray menu without blocking the caller loop.
+// NewManager initializes a Manager and starts the tray loop without blocking the caller loop.
+// If no system tray watcher is available on the session bus, it returns an inactive Manager.
 func NewManager(cb Callbacks) *Manager {
 	m := &Manager{callbacks: cb}
+	if !trayAvailable() {
+		return m
+	}
+
 	func() {
 		defer func() {
 			_ = recover()
 		}()
-		systray.Register(func() {
+		readyCh := make(chan struct{})
+		var readyOnce sync.Once
+		start, end := systray.RunWithExternalLoop(func() {
 			m.mu.Lock()
 			m.ready = true
 			systray.SetIcon(IconBytes())
@@ -40,6 +50,7 @@ func NewManager(cb Callbacks) *Manager {
 			showItem := systray.AddMenuItem("Show / Hide Window", "Toggle Quorator window")
 			quitItem := systray.AddMenuItem("Quit", "Exit ffmpeg-gui-quorator")
 			m.mu.Unlock()
+			readyOnce.Do(func() { close(readyCh) })
 
 			go func() {
 				for {
@@ -61,6 +72,14 @@ func NewManager(cb Callbacks) *Manager {
 			m.ready = false
 			m.mu.Unlock()
 		})
+		m.mu.Lock()
+		m.endFn = end
+		m.mu.Unlock()
+		start()
+		select {
+		case <-readyCh:
+		case <-time.After(250 * time.Millisecond):
+		}
 	}()
 	return m
 }
@@ -96,10 +115,20 @@ func (m *Manager) Quit() {
 	if m == nil {
 		return
 	}
-	m.mu.Lock()
-	ready := m.ready
-	m.mu.Unlock()
-	if ready {
-		systray.Quit()
-	}
+	m.quitOnce.Do(func() {
+		m.mu.Lock()
+		endFn := m.endFn
+		ready := m.ready
+		m.ready = false
+		m.mu.Unlock()
+
+		defer func() {
+			_ = recover()
+		}()
+		if endFn != nil {
+			endFn()
+		} else if ready {
+			systray.Quit()
+		}
+	})
 }

@@ -115,6 +115,11 @@ func (a *App) startup(ctx context.Context) {
 		OnShowHide: a.ToggleWindowVisibility,
 		OnQuit:     a.QuitApplication,
 	})
+	if a.trayMgr.IsReady() {
+		wailsRuntime.LogInfof(ctx, "System tray initialized")
+	} else {
+		wailsRuntime.LogWarningf(ctx, "System tray unavailable; closing the window will exit the application")
+	}
 
 	a.unsub = a.eng.Subscribe(func() {
 		a.emitSnapshot()

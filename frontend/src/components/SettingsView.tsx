@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AVAILABLE_THEMES, type AnnounceReport, type DesktopSettingsDTO } from '../types/quorator';
+import { ThemedSelect } from './ThemedSelect';
 
 interface SettingsViewProps {
   settings: DesktopSettingsDTO;
@@ -17,15 +18,23 @@ export function SettingsView({ settings, onSave, onRegenerateCert, onAnnounceNow
   const [announcing, setAnnouncing] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const lastSyncedKeyRef = useRef('');
+  const committedThemeRef = useRef(settings.theme || 'studio-dark');
 
   useEffect(() => {
     const key = JSON.stringify(settings);
     if (key !== lastSyncedKeyRef.current) {
       lastSyncedKeyRef.current = key;
+      committedThemeRef.current = settings.theme || 'studio-dark';
       setForm(settings);
       setContendersText((settings.contenders || []).join(', '));
     }
   }, [settings]);
+
+  useEffect(() => {
+    return () => {
+      document.documentElement.setAttribute('data-theme', committedThemeRef.current);
+    };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,6 +46,7 @@ export function SettingsView({ settings, onSave, onRegenerateCert, onAnnounceNow
         .map((s) => s.trim().replace(/\/+$/, ''))
         .filter(Boolean);
       await onSave({ ...form, contenders });
+      committedThemeRef.current = form.theme || 'studio-dark';
       setFeedback({ ok: true, msg: t('settings.saved') });
     } catch (err) {
       setFeedback({ ok: false, msg: err instanceof Error ? err.message : String(err) });
@@ -122,18 +132,19 @@ export function SettingsView({ settings, onSave, onRegenerateCert, onAnnounceNow
             </label>
           </div>
 
-          <label className="flex flex-col gap-1 text-xs">
+          <div className="flex flex-col gap-1 text-xs">
             <span className="text-[var(--text-secondary)]">{t('settings.tlsMode')}</span>
-            <select
+            <ThemedSelect
+              ariaLabel={t('settings.tlsMode')}
               value={form.tls_mode}
-              onChange={(e) => setForm({ ...form, tls_mode: e.target.value })}
-              className="px-2.5 py-1.5 rounded-lg border text-xs"
-            >
-              <option value="auto">{t('settings.tlsAuto')}</option>
-              <option value="custom">{t('settings.tlsCustom')}</option>
-              <option value="off">{t('settings.tlsOff')}</option>
-            </select>
-          </label>
+              onChange={(nextTls) => setForm({ ...form, tls_mode: nextTls })}
+              options={[
+                { value: 'auto', label: t('settings.tlsAuto') },
+                { value: 'custom', label: t('settings.tlsCustom') },
+                { value: 'off', label: t('settings.tlsOff') },
+              ]}
+            />
+          </div>
 
           {form.tls_mode === 'auto' && (
             <div>
@@ -277,34 +288,36 @@ export function SettingsView({ settings, onSave, onRegenerateCert, onAnnounceNow
             </label>
 
             <div className="grid grid-cols-2 gap-2.5">
-              <label className="flex flex-col gap-1 text-xs">
+              <div className="flex flex-col gap-1 text-xs">
                 <span className="text-[var(--text-secondary)]">{t('settings.theme')}</span>
-                <select
+                <ThemedSelect
+                  ariaLabel={t('settings.theme')}
                   value={form.theme}
-                  onChange={(e) => setForm({ ...form, theme: e.target.value })}
-                  className="px-2.5 py-1.5 rounded-lg border text-xs"
-                >
-                  {AVAILABLE_THEMES.map((themeKey) => (
-                    <option key={themeKey} value={themeKey}>
-                      {t(`settings.themes.${themeKey}`)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onChange={(nextTheme) => {
+                    document.documentElement.setAttribute('data-theme', nextTheme);
+                    setForm({ ...form, theme: nextTheme });
+                  }}
+                  options={AVAILABLE_THEMES.map((themeKey) => ({
+                    value: themeKey,
+                    label: t(`settings.themes.${themeKey}`),
+                  }))}
+                />
+              </div>
 
-              <label className="flex flex-col gap-1 text-xs">
+              <div className="flex flex-col gap-1 text-xs">
                 <span className="text-[var(--text-secondary)]">{t('settings.language')}</span>
-                <select
+                <ThemedSelect
+                  ariaLabel={t('settings.language')}
                   value={form.language}
-                  onChange={(e) => setForm({ ...form, language: e.target.value })}
-                  className="px-2.5 py-1.5 rounded-lg border text-xs"
-                >
-                  <option value="auto">{t('settings.langAuto')}</option>
-                  <option value="en">EN</option>
-                  <option value="es">ES</option>
-                  <option value="ca">CA</option>
-                </select>
-              </label>
+                  onChange={(nextLang) => setForm({ ...form, language: nextLang })}
+                  options={[
+                    { value: 'auto', label: t('settings.langAuto') },
+                    { value: 'en', label: 'EN' },
+                    { value: 'es', label: 'ES' },
+                    { value: 'ca', label: 'CA' },
+                  ]}
+                />
+              </div>
             </div>
           </div>
         </section>
