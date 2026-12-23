@@ -47,6 +47,8 @@ func main() {
 		err = cmdLease(args)
 	case "reload":
 		err = cmdReload(args)
+	case "announce":
+		err = cmdAnnounce(args)
 	case "version", "--version", "-v":
 		err = cmdVersion(args)
 	case "help", "--help", "-h":
@@ -77,6 +79,7 @@ Commands:
   token <subcommand>           Manage FGPEER- Join Tokens (create, list, suspend, activate, revoke, delete)
   lease release <trigger_key>  Manually release an active RAM lease
   reload                       Hot-reload quorator.conf and TLS certificates
+  announce                     Emit immediate UDP LAN beacon and unicast announces
   version                      Print version and build metadata
 `)
 }
@@ -238,6 +241,7 @@ func cmdStatus(args []string) error {
 	fmt.Printf("Witness:  %s (%s)\n", st.Name, st.NodeID)
 	fmt.Printf("Version:  %s\n", st.Version)
 	fmt.Printf("RPC:      %s://%s (tls=%s, running=%t, uptime=%ds)\n", st.Scheme, st.ListenAddr, st.TLSMode, st.Running, st.UptimeSeconds)
+	fmt.Printf("Beacon:   enabled=%t port=%d contenders=%d ips=%s\n", st.BeaconEnabled, st.BeaconPort, len(st.Contenders), strings.Join(st.LocalIPs, ", "))
 	fmt.Printf("Data Dir: %s\n", st.DataDir)
 	fmt.Printf("Tokens:   %d active / %d total\n", st.TokensActive, st.TokensTotal)
 	fmt.Println()
@@ -524,6 +528,33 @@ func cmdReload(args []string) error {
 		return printJSON(res)
 	}
 	fmt.Printf("Reloaded (%s, listen=%s, tls=%s)\n", res.Status, res.Listen, res.TLSMode)
+	return nil
+}
+
+func cmdAnnounce(args []string) error {
+	fs := flag.NewFlagSet("announce", flag.ContinueOnError)
+	confPath := fs.String("config", "", "Path to quorator.conf")
+	sockFlag := fs.String("socket", "", "Unix control socket path")
+	asJSON := fs.Bool("json", false, "Output JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	_, sock, err := resolveSocket(*confPath, *sockFlag)
+	if err != nil {
+		return err
+	}
+	res, err := control.NewClient(sock).Announce(context.Background())
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return printJSON(res)
+	}
+	fmt.Printf("Beacon sent: %t | Unicast contenders: %d/%d succeeded | Local IPs: %s\n",
+		res.BeaconSent, res.ContendersSucceeded, res.ContendersAttempted, strings.Join(res.LocalIPs, ", "))
+	for _, e := range res.Errors {
+		fmt.Fprintf(os.Stderr, "  warning: %s\n", e)
+	}
 	return nil
 }
 

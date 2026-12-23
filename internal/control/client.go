@@ -106,6 +106,13 @@ func (c *Client) Reload(ctx context.Context) (ReloadResponse, error) {
 	return out, err
 }
 
+// Announce calls POST /v1/announce.
+func (c *Client) Announce(ctx context.Context) (AnnounceResponse, error) {
+	var out AnnounceResponse
+	err := c.doJSON(ctx, http.MethodPost, "/v1/announce", nil, &out)
+	return out, err
+}
+
 func (c *Client) doJSON(ctx context.Context, method, path string, reqBody any, dst any) error {
 	var bodyReader io.Reader
 	if reqBody != nil {

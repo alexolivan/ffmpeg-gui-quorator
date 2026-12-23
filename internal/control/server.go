@@ -27,6 +27,7 @@ type Backend interface {
 	DeleteToken(tokenID string) error
 	ForceReleaseLease(triggerKey string) (bool, *election.LeaseSnapshot)
 	ReloadFromDisk() (ReloadResponse, error)
+	AnnounceNow() AnnounceResponse
 }
 
 // Server serves HTTP/JSON over a local Unix Domain Socket with 0660 permissions.
@@ -102,6 +103,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("/v1/tokens/", s.handleTokenByID)
 	mux.HandleFunc("/v1/leases/", s.handleLease)
 	mux.HandleFunc("/v1/reload", s.handleReload)
+	mux.HandleFunc("/v1/announce", s.handleAnnounce)
 	return mux
 }
 
@@ -225,6 +227,14 @@ func (s *Server) handleReload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleAnnounce(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	writeJSON(w, http.StatusOK, s.backend.AnnounceNow())
 }
 
 func writeStoreErr(w http.ResponseWriter, err error) {

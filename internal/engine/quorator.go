@@ -19,6 +19,7 @@ import (
 	"github.com/alexolivan/ffmpeg-gui-quorator/internal/config"
 	"github.com/alexolivan/ffmpeg-gui-quorator/internal/control"
 	"github.com/alexolivan/ffmpeg-gui-quorator/internal/crypto"
+	"github.com/alexolivan/ffmpeg-gui-quorator/internal/discovery"
 	"github.com/alexolivan/ffmpeg-gui-quorator/internal/election"
 	"github.com/alexolivan/ffmpeg-gui-quorator/internal/netutil"
 	"github.com/alexolivan/ffmpeg-gui-quorator/internal/rpc"
@@ -51,6 +52,7 @@ type Quorator struct {
 	rpcLn     net.Listener
 	activeTLS atomic.Pointer[tls.Certificate]
 	ctlServer *control.Server
+	discSvc   *discovery.Service
 
 	subMu sync.RWMutex
 	subs  map[int]func()
@@ -85,6 +87,20 @@ func New(cfg *config.Config, configPath string, opts Options) (*Quorator, error)
 	}
 	ls.SetEventCallback(func(_ election.VoterEvent) {
 		q.notifySubscribers()
+	})
+	q.discSvc = discovery.New(discovery.Dependencies{
+		Store:    st,
+		Logger:   logger,
+		ConfigFn: q.ConfigSnapshot,
+		OnIPChange: func(newIPs []string) {
+			cfgNow := q.ConfigSnapshot()
+			if cfgNow.TLS.Mode == config.TLSAuto && !tlsutil.CertCoversIPs(cfgNow.Storage.DataDir, newIPs) {
+				if err := q.RegenerateTLS(); err != nil {
+					q.logger.Warn("failed regenerating auto TLS cert after IP change", "err", err)
+				}
+			}
+			go q.notifySubscribers()
+		},
 	})
 	return q, nil
 }
@@ -134,11 +150,20 @@ func (q *Quorator) StartControlSocket() error {
 	return nil
 }
 
-// StartRPC starts the HTTP/HTTPS RPC listener.
+// StartRPC starts the HTTP/HTTPS RPC listener and discovery service.
 func (q *Quorator) StartRPC() error {
 	q.mu.Lock()
-	defer q.mu.Unlock()
-	return q.startRPCLocked()
+	err := q.startRPCLocked()
+	disc := q.discSvc
+	q.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	if disc != nil {
+		_ = disc.Start()
+	}
+	go q.notifySubscribers()
+	return nil
 }
 
 func (q *Quorator) startRPCLocked() error {
@@ -217,15 +242,23 @@ func (q *Quorator) startRPCLocked() error {
 		"tls_mode", cfg.TLS.Mode,
 		"node_id", q.store.NodeID(),
 	)
-	go q.notifySubscribers()
 	return nil
 }
 
-// StopRPC stops the HTTP/HTTPS RPC listener while keeping RAM leases/state intact unless shutting down.
+// StopRPC stops the HTTP/HTTPS RPC listener and discovery service while keeping RAM leases/state intact.
 func (q *Quorator) StopRPC(ctx context.Context) error {
 	q.mu.Lock()
-	defer q.mu.Unlock()
-	return q.stopRPCLocked(ctx)
+	disc := q.discSvc
+	q.mu.Unlock()
+	if disc != nil {
+		disc.Stop()
+	}
+
+	q.mu.Lock()
+	err := q.stopRPCLocked(ctx)
+	q.mu.Unlock()
+	go q.notifySubscribers()
+	return err
 }
 
 func (q *Quorator) stopRPCLocked(ctx context.Context) error {
@@ -239,12 +272,18 @@ func (q *Quorator) stopRPCLocked(ctx context.Context) error {
 	q.running = false
 	err := srv.Shutdown(ctx)
 	q.logger.Info("RPC listener stopped")
-	go q.notifySubscribers()
 	return err
 }
 
-// Shutdown cleanly stops the RPC listener, control socket, and log file handle.
+// Shutdown cleanly stops discovery, the RPC listener, control socket, and log file handle.
 func (q *Quorator) Shutdown(ctx context.Context) error {
+	q.mu.Lock()
+	disc := q.discSvc
+	q.mu.Unlock()
+	if disc != nil {
+		disc.Stop()
+	}
+
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	errRPC := q.stopRPCLocked(ctx)
@@ -293,17 +332,19 @@ func (q *Quorator) ApplyConfig(newCfg *config.Config) (control.ReloadResponse, e
 	}
 
 	q.mu.Lock()
-	defer q.mu.Unlock()
-
 	oldCfg := q.cfg
-	needsRestart := q.running && (oldCfg.ListenAddr() != newCfg.ListenAddr() ||
+	wasRunning := q.running
+	needsRestart := wasRunning && (oldCfg.ListenAddr() != newCfg.ListenAddr() ||
 		oldCfg.TLS.Mode != newCfg.TLS.Mode ||
 		oldCfg.TLS.CertFile != newCfg.TLS.CertFile ||
 		oldCfg.TLS.KeyFile != newCfg.TLS.KeyFile)
+	discRestart := wasRunning && (oldCfg.Discovery.BeaconEnabled != newCfg.Discovery.BeaconEnabled ||
+		oldCfg.Discovery.BeaconPort != newCfg.Discovery.BeaconPort)
 
 	if newCfg.Logging != oldCfg.Logging {
 		newLogger, newFile, err := buildLogger(newCfg.Logging)
 		if err != nil {
+			q.mu.Unlock()
 			return control.ReloadResponse{}, err
 		}
 		if q.logFile != nil {
@@ -316,6 +357,7 @@ func (q *Quorator) ApplyConfig(newCfg *config.Config) (control.ReloadResponse, e
 	if newCfg.TLS.Mode != config.TLSOff && !needsRestart {
 		built, err := tlsutil.BuildTLSConfig(newCfg.TLS, newCfg.Storage.DataDir, netutil.DetectLocalIPs())
 		if err != nil {
+			q.mu.Unlock()
 			return control.ReloadResponse{}, err
 		}
 		if len(built.Certificates) > 0 {
@@ -325,23 +367,38 @@ func (q *Quorator) ApplyConfig(newCfg *config.Config) (control.ReloadResponse, e
 	}
 
 	q.cfg = newCfg.Clone()
+	disc := q.discSvc
+	logger := q.logger
+	listenAddr := q.cfg.ListenAddr()
+	tlsMode := q.cfg.TLS.Mode
 
 	if needsRestart {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		_ = q.stopRPCLocked(ctx)
 		cancel()
 		if err := q.startRPCLocked(); err != nil {
+			q.mu.Unlock()
 			return control.ReloadResponse{}, err
 		}
 	}
+	q.mu.Unlock()
 
-	q.logger.Info("configuration reloaded", "listen", q.cfg.ListenAddr(), "tls_mode", q.cfg.TLS.Mode)
+	if disc != nil {
+		if needsRestart || discRestart {
+			disc.Stop()
+			_ = disc.Start()
+		} else if wasRunning {
+			disc.NotifyConfigChange()
+		}
+	}
+
+	logger.Info("configuration reloaded", "listen", listenAddr, "tls_mode", tlsMode)
 	go q.notifySubscribers()
 
 	return control.ReloadResponse{
 		Status:  "reloaded",
-		TLSMode: q.cfg.TLS.Mode,
-		Listen:  q.cfg.ListenAddr(),
+		TLSMode: tlsMode,
+		Listen:  listenAddr,
 	}, nil
 }
 
@@ -400,9 +457,21 @@ func (q *Quorator) Status() control.StatusResponse {
 		UptimeSeconds: uptime,
 		TokensTotal:   tot,
 		TokensActive:  act,
+		BeaconEnabled: cfg.Discovery.BeaconEnabled,
+		BeaconPort:    cfg.Discovery.BeaconPort,
+		Contenders:    cfg.Discovery.Contenders,
+		LocalIPs:      netutil.DetectLocalIPs(),
 		Leases:        election.SortedLeases(st.Leases),
 		RecentEvents:  st.RecentEvents,
 	}
+}
+
+// AnnounceNow triggers an immediate LAN UDP beacon and encrypted unicast announcement.
+func (q *Quorator) AnnounceNow() control.AnnounceResponse {
+	if q.discSvc == nil {
+		return control.AnnounceResponse{LocalIPs: netutil.DetectLocalIPs()}
+	}
+	return q.discSvc.AnnounceNow()
 }
 
 // Events returns up to limit recent lease transitions.

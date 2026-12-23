@@ -18,7 +18,7 @@ export function LiveQuorumView({ leases, events, onReleaseLease }: LiveQuorumVie
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="glass-card p-4">
+      <section className="glass-card p-4 select-text">
         <h2 className="text-sm font-semibold mb-3">{t('quorum.activeLeasesTitle')}</h2>
         {leases.length === 0 ? (
           <p className="text-xs text-[var(--text-secondary)] py-4 text-center">
@@ -95,7 +95,7 @@ export function LiveQuorumView({ leases, events, onReleaseLease }: LiveQuorumVie
         )}
       </section>
 
-      <section className="glass-card p-4">
+      <section className="glass-card p-4 select-text">
         <h2 className="text-sm font-semibold mb-3">{t('quorum.eventsTitle')}</h2>
         {events.length === 0 ? (
           <p className="text-xs text-[var(--text-secondary)] py-4 text-center">

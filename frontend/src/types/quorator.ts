@@ -53,6 +53,10 @@ export interface StatusResponse {
   uptime_seconds: number;
   tokens_total: number;
   tokens_active: number;
+  beacon_enabled: boolean;
+  beacon_port: number;
+  contenders: string[];
+  local_ips: string[];
   leases: LeaseSnapshot[];
   recent_events: VoterEvent[];
 }
@@ -74,6 +78,18 @@ export interface DesktopSettingsDTO {
   minimize_to_tray: boolean;
   language: string;
   theme: string;
+  beacon_enabled: boolean;
+  beacon_port: number;
+  beacon_interval_seconds: number;
+  contenders: string[];
+}
+
+export interface AnnounceReport {
+  beacon_sent: boolean;
+  contenders_attempted: number;
+  contenders_succeeded: number;
+  local_ips: string[];
+  errors?: string[];
 }
 
 export interface DesktopSnapshot {

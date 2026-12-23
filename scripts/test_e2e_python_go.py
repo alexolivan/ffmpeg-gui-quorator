@@ -120,6 +120,7 @@ def exercise_mode(peer_crypto, tls_mode: str):
     sock_path = os.path.join(tmp_dir, "ctl.sock")
     conf_path = os.path.join(tmp_dir, "quorator.conf")
 
+    beacon_port = pick_free_port()
     with open(conf_path, "w", encoding="utf-8") as f:
         f.write(
             f"[witness]\nname = E2E-Witness-{tls_mode}\n\n"
@@ -127,7 +128,8 @@ def exercise_mode(peer_crypto, tls_mode: str):
             f"[tls]\nmode = {tls_mode}\n\n"
             f"[storage]\ndata_dir = {data_dir}\n\n"
             f"[control]\nsocket = {sock_path}\n\n"
-            f"[logging]\nlevel = debug\nformat = text\n"
+            f"[logging]\nlevel = debug\nformat = text\n\n"
+            f"[discovery]\nbeacon_enabled = true\nbeacon_port = {beacon_port}\nbeacon_interval_seconds = 10\n"
         )
 
     proc = subprocess.Popen(
@@ -274,6 +276,24 @@ def exercise_mode(peer_crypto, tls_mode: str):
         # 11. CLI lease release
         rel_out = json.loads(run_cli(["lease", "release", "--config", conf_path, "--socket", sock_path, "--json", "studio_tx"]))
         assert rel_out["released"] is True, rel_out
+
+        # 11b. CLI announce + UDP DISCOVER_QUERY beacon verification
+        ann_out = json.loads(run_cli(["announce", "--config", conf_path, "--socket", sock_path, "--json"]))
+        if ann_out.get("local_ips") != ["127.0.0.1"]:
+            assert ann_out["beacon_sent"] is True, ann_out
+        else:
+            # In isolated loopback-only sandboxes 255.255.255.255 has no route.
+            assert ann_out["beacon_sent"] is True or any("unreachable" in e for e in ann_out.get("errors", [])), ann_out
+
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp_sock:
+            udp_sock.settimeout(3.0)
+            udp_sock.sendto(b'{"cmd":"DISCOVER_QUERY"}', ("127.0.0.1", beacon_port))
+            raw_bcn, _ = udp_sock.recvfrom(4096)
+            bcn = json.loads(raw_bcn.decode("utf-8"))
+            assert bcn["app"] == "ffmpeg-gui-quorator", bcn
+            assert bcn["node_id"] == witness_uuid, bcn
+            assert token_id in bcn["token_ids"], bcn
+            assert "secret_key" not in raw_bcn.decode("utf-8")
 
         events = json.loads(run_cli(["events", "--config", conf_path, "--socket", sock_path, "--json"]))
         assert events[0]["event"] == "LEASE_MANUAL_RELEASE", events

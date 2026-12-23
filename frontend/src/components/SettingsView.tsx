@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AVAILABLE_THEMES, type DesktopSettingsDTO } from '../types/quorator';
+import { AVAILABLE_THEMES, type AnnounceReport, type DesktopSettingsDTO } from '../types/quorator';
 
 interface SettingsViewProps {
   settings: DesktopSettingsDTO;
   onSave: (next: DesktopSettingsDTO) => Promise<void>;
   onRegenerateCert: () => Promise<void>;
+  onAnnounceNow: () => Promise<AnnounceReport>;
 }
 
-export function SettingsView({ settings, onSave, onRegenerateCert }: SettingsViewProps) {
+export function SettingsView({ settings, onSave, onRegenerateCert, onAnnounceNow }: SettingsViewProps) {
   const { t } = useTranslation();
   const [form, setForm] = useState<DesktopSettingsDTO>(settings);
+  const [contendersText, setContendersText] = useState((settings.contenders || []).join(', '));
   const [saving, setSaving] = useState(false);
+  const [announcing, setAnnouncing] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const lastSyncedKeyRef = useRef('');
 
@@ -20,6 +23,7 @@ export function SettingsView({ settings, onSave, onRegenerateCert }: SettingsVie
     if (key !== lastSyncedKeyRef.current) {
       lastSyncedKeyRef.current = key;
       setForm(settings);
+      setContendersText((settings.contenders || []).join(', '));
     }
   }, [settings]);
 
@@ -28,12 +32,39 @@ export function SettingsView({ settings, onSave, onRegenerateCert }: SettingsVie
     setSaving(true);
     setFeedback(null);
     try {
-      await onSave(form);
+      const contenders = contendersText
+        .split(/[\s,;]+/)
+        .map((s) => s.trim().replace(/\/+$/, ''))
+        .filter(Boolean);
+      await onSave({ ...form, contenders });
       setFeedback({ ok: true, msg: t('settings.saved') });
     } catch (err) {
       setFeedback({ ok: false, msg: err instanceof Error ? err.message : String(err) });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleAnnounceNow = async () => {
+    setAnnouncing(true);
+    setFeedback(null);
+    try {
+      const rep = await onAnnounceNow();
+      setFeedback({
+        ok: !(rep.errors && rep.errors.length > 0),
+        msg:
+          rep.errors && rep.errors.length > 0
+            ? rep.errors.join(' | ')
+            : t('settings.announcedOk', {
+                beacon: rep.beacon_sent ? 'OK' : 'OFF',
+                ok: rep.contenders_succeeded,
+                total: rep.contenders_attempted,
+              }),
+      });
+    } catch (err) {
+      setFeedback({ ok: false, msg: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setAnnouncing(false);
     }
   };
 
@@ -151,6 +182,75 @@ export function SettingsView({ settings, onSave, onRegenerateCert }: SettingsVie
           </label>
         </div>
       )}
+
+      <div className="border-t border-[var(--glass-border)] pt-4 flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+            {t('settings.discoverySection')}
+          </h3>
+          <button
+            type="button"
+            disabled={announcing}
+            onClick={handleAnnounceNow}
+            className="px-3 py-1.5 rounded-lg border border-brand-blue/40 bg-brand-blue/10 text-brand-blue text-xs font-semibold cursor-pointer disabled:opacity-50"
+          >
+            {t('settings.announceNow')}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+          <label className="flex items-center gap-2 text-xs cursor-pointer pb-2">
+            <input
+              type="checkbox"
+              checked={form.beacon_enabled}
+              onChange={(e) => setForm({ ...form, beacon_enabled: e.target.checked })}
+            />
+            <span>{t('settings.beaconEnabled')}</span>
+          </label>
+
+          <label className="flex flex-col gap-1 text-xs">
+            <span className="text-[var(--text-secondary)]">{t('settings.beaconPort')}</span>
+            <input
+              type="number"
+              min={1}
+              max={65535}
+              required
+              value={form.beacon_port}
+              onChange={(e) => setForm({ ...form, beacon_port: Number(e.target.value) || 59990 })}
+              className="px-3 py-2 rounded-lg border text-xs font-mono"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-xs">
+            <span className="text-[var(--text-secondary)]">{t('settings.beaconInterval')}</span>
+            <input
+              type="number"
+              min={2}
+              max={60}
+              required
+              value={form.beacon_interval_seconds}
+              onChange={(e) =>
+                setForm({ ...form, beacon_interval_seconds: Number(e.target.value) || 5 })
+              }
+              className="px-3 py-2 rounded-lg border text-xs font-mono"
+            />
+          </label>
+        </div>
+
+        <label className="flex flex-col gap-1 text-xs">
+          <span className="text-[var(--text-secondary)]">{t('settings.contendersLabel')}</span>
+          <input
+            type="text"
+            value={contendersText}
+            onChange={(e) => setContendersText(e.target.value)}
+            placeholder={t('settings.contendersPlaceholder')}
+            className="px-3 py-2 rounded-lg border text-xs font-mono"
+          />
+          <span className="text-[11px] text-[var(--text-secondary)]">
+            {t('settings.contendersHint')}
+          </span>
+        </label>
+      </div>
 
       <div className="border-t border-[var(--glass-border)] pt-4 flex flex-col gap-3">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">

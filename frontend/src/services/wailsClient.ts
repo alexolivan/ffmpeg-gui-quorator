@@ -1,4 +1,5 @@
 import type {
+  AnnounceReport,
   DesktopSettingsDTO,
   DesktopSnapshot,
   GenerateTokenResult,
@@ -15,6 +16,7 @@ interface WailsAppBinding {
   SaveSettings(req: DesktopSettingsDTO): Promise<void>;
   RegenerateTLSCert(): Promise<void>;
   ListLocalIPs(): Promise<string[]>;
+  AnnounceNow(): Promise<AnnounceReport>;
 }
 
 interface WailsRuntime {
@@ -41,6 +43,7 @@ export const wailsClient = {
   saveSettings: (req: DesktopSettingsDTO) => getAppBinding().SaveSettings(req),
   regenerateTLSCert: () => getAppBinding().RegenerateTLSCert(),
   listLocalIPs: () => getAppBinding().ListLocalIPs(),
+  announceNow: () => getAppBinding().AnnounceNow(),
   onStateChange: (cb: (snap: DesktopSnapshot) => void): (() => void) => {
     const win = window as unknown as { runtime?: WailsRuntime };
     if (!win.runtime?.EventsOn) {

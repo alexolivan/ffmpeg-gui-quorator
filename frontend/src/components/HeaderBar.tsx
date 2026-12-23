@@ -57,6 +57,19 @@ export function HeaderBar({
             <span className="text-[11px] font-mono px-2 py-0.5 rounded-full border border-[var(--glass-border)] text-[var(--text-secondary)]">
               {t('app.subtitle')}
             </span>
+            {status.running && status.beacon_enabled && (
+              <span
+                className="text-[11px] font-mono px-2 py-0.5 rounded-full border border-brand-lime/40 bg-brand-lime/10 text-brand-lime"
+                title={status.local_ips?.join(', ') || ''}
+              >
+                {t('header.beaconBadge', { port: status.beacon_port })}
+              </span>
+            )}
+            {status.local_ips && status.local_ips.length > 0 && (
+              <span className="text-[11px] font-mono px-2 py-0.5 rounded-full border border-[var(--glass-border)] text-[var(--text-secondary)] select-text">
+                {status.local_ips[0]}
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-2 mt-1 text-xs text-[var(--text-secondary)]">
             <span>{t('header.uuid')}:</span>

@@ -53,6 +53,12 @@ Lightweight, cross-platform quorum witness (`voter_only`) for `ffmpeg-gui` `clus
    level = info
    format = text
    file =
+
+   [discovery]
+   beacon_enabled = true
+   beacon_port = 59990
+   beacon_interval_seconds = 5
+   contenders =
    ```
    - `tls.mode`: `auto` (persistent self-signed ECDSA P-256 cert), `custom` (`cert_file` / `key_file`), or `off` (plain HTTP; RPC payloads remain AES-256-GCM encrypted).
    - `logging.file`: empty by default writes to `stderr`, captured by `systemd` / `journald` (`journalctl -u ffmpeg-gui-quorator -f`).
@@ -76,6 +82,7 @@ ffmpeg-gui-quorator token list [--offline] [--json]
 ffmpeg-gui-quorator token suspend|activate|revoke|delete <token_id> [--offline]
 ffmpeg-gui-quorator lease release <trigger_key> [--json]
 ffmpeg-gui-quorator reload
+ffmpeg-gui-quorator announce [--json]
 ffmpeg-gui-quorator version [--json]
 ```
 

@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-23
+
+### Added
+- **Quorator Discovery & Announce v1 (`internal/discovery`, `internal/config`, `internal/netutil`, `internal/tlsutil`)**:
+  - Added secret-free LAN UDP broadcast beacon on port `59990` (`app: "ffmpeg-gui-quorator"`, `DISCOVER_QUERY` unicast responder) with automatic fallback to send-only socket when UDP `59990` is already bound on the same host.
+  - Added optional AES-256-GCM encrypted unicast announcer (`POST /api/peer-federation/v1/witness-announce`) for routed VLANs/VPNs via `[discovery] contenders`.
+  - Added DHCP local IP drift watcher that re-announces immediately and regenerates auto-TLS ECDSA SANs (including `<hostname>.local`) if the new IP is not covered by the current certificate.
+  - Added `announce` CLI subcommand, `POST /v1/announce` Unix control endpoint, `[discovery]` installer flags (`--beacon`, `--contenders`), Desktop `BEACON :<port>` badge, *Network Discovery & DHCP Resilience* settings block, and `Announce Now` button.
+- **Desktop UX Improvements (`WitnessKeysView.tsx`, `LiveQuorumView.tsx`)**:
+  - Enabled text selection (`select-text`) across lease/key tables and added one-click copy buttons for `token_id`.
+
 ## [0.1.0] - 2026-12-18
 
 ### Added

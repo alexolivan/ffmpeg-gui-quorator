@@ -138,6 +138,9 @@ export function App() {
             await wailsClient.regenerateTLSCert();
             await refresh();
           }}
+          onAnnounceNow={async () => {
+            return wailsClient.announceNow();
+          }}
         />
       )}
     </main>

@@ -15,7 +15,8 @@
     "start": "Iniciar RPC",
     "stop": "Detener RPC",
     "uptime": "Activo",
-    "uuid": "UUID del Testigo"
+    "uuid": "UUID del Testigo",
+    "beaconBadge": "BEACON :{{port}}"
   },
   "nav": {
     "quorum": "Quórum en Vivo",
@@ -85,6 +86,15 @@
     "keyFile": "Ruta Clave Privada PEM",
     "regenerateCert": "Regenerar Certificado Autofirmado",
     "certRegenerated": "Nuevo certificado TLS autofirmado generado y aplicado.",
+    "discoverySection": "Descubrimiento de Red y Resiliencia DHCP",
+    "beaconEnabled": "Beacon UDP en LAN (broadcast)",
+    "beaconPort": "Puerto UDP del Beacon",
+    "beaconInterval": "Intervalo del Beacon (s)",
+    "contendersLabel": "URLs Unicast de Contendientes (opcional — vacío en la misma LAN)",
+    "contendersPlaceholder": "ej. http://10.10.20.11:8000, http://10.10.20.13:8000",
+    "contendersHint": "En la misma LAN de estudio, ffmpeg-gui detecta cambios de IP vía beacon UDP. Solo añade URLs si atraviesas VLANs enrutadas o VPN.",
+    "announceNow": "Anunciar Ahora",
+    "announcedOk": "Anuncio enviado (beacon: {{beacon}}, unicast: {{ok}}/{{total}}).",
     "desktopSection": "Comportamiento Desktop y Apariencia",
     "autoStart": "Iniciar listener RPC automáticamente al abrir",
     "minimizeToTray": "Minimizar a la bandeja del sistema al cerrar",

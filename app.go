@@ -29,17 +29,21 @@ type DesktopSnapshot struct {
 
 // DesktopSettingsDTO mirrors editable quorator.conf settings for the Settings view.
 type DesktopSettingsDTO struct {
-	WitnessName    string `json:"witness_name"`
-	Bind           string `json:"bind"`
-	Port           int    `json:"port"`
-	TLSMode        string `json:"tls_mode"`
-	CertFile       string `json:"cert_file"`
-	KeyFile        string `json:"key_file"`
-	DataDir        string `json:"data_dir"`
-	AutoStart      bool   `json:"auto_start"`
-	MinimizeToTray bool   `json:"minimize_to_tray"`
-	Language       string `json:"language"`
-	Theme          string `json:"theme"`
+	WitnessName           string   `json:"witness_name"`
+	Bind                  string   `json:"bind"`
+	Port                  int      `json:"port"`
+	TLSMode               string   `json:"tls_mode"`
+	CertFile              string   `json:"cert_file"`
+	KeyFile               string   `json:"key_file"`
+	DataDir               string   `json:"data_dir"`
+	AutoStart             bool     `json:"auto_start"`
+	MinimizeToTray        bool     `json:"minimize_to_tray"`
+	Language              string   `json:"language"`
+	Theme                 string   `json:"theme"`
+	BeaconEnabled         bool     `json:"beacon_enabled"`
+	BeaconPort            int      `json:"beacon_port"`
+	BeaconIntervalSeconds int      `json:"beacon_interval_seconds"`
+	Contenders            []string `json:"contenders"`
 }
 
 // GenerateTokenResult is returned to the UI when issuing a new Join Token.
@@ -215,17 +219,21 @@ func (a *App) GetSnapshot() (DesktopSnapshot, error) {
 		Events:    a.eng.Events(50),
 		Endpoints: a.eng.SuggestedEndpoints(),
 		Settings: DesktopSettingsDTO{
-			WitnessName:    cfg.Witness.Name,
-			Bind:           cfg.RPC.Bind,
-			Port:           cfg.RPC.Port,
-			TLSMode:        cfg.TLS.Mode,
-			CertFile:       cfg.TLS.CertFile,
-			KeyFile:        cfg.TLS.KeyFile,
-			DataDir:        cfg.Storage.DataDir,
-			AutoStart:      cfg.Desktop.AutoStart,
-			MinimizeToTray: cfg.Desktop.MinimizeToTray,
-			Language:       cfg.Desktop.Language,
-			Theme:          cfg.Desktop.Theme,
+			WitnessName:           cfg.Witness.Name,
+			Bind:                  cfg.RPC.Bind,
+			Port:                  cfg.RPC.Port,
+			TLSMode:               cfg.TLS.Mode,
+			CertFile:              cfg.TLS.CertFile,
+			KeyFile:               cfg.TLS.KeyFile,
+			DataDir:               cfg.Storage.DataDir,
+			AutoStart:             cfg.Desktop.AutoStart,
+			MinimizeToTray:        cfg.Desktop.MinimizeToTray,
+			Language:              cfg.Desktop.Language,
+			Theme:                 cfg.Desktop.Theme,
+			BeaconEnabled:         cfg.Discovery.BeaconEnabled,
+			BeaconPort:            cfg.Discovery.BeaconPort,
+			BeaconIntervalSeconds: cfg.Discovery.BeaconIntervalSeconds,
+			Contenders:            cfg.Discovery.Contenders,
 		},
 	}, nil
 }
@@ -285,6 +293,14 @@ func (a *App) SaveSettings(req DesktopSettingsDTO) error {
 	if req.Theme != "" {
 		next.Desktop.Theme = req.Theme
 	}
+	next.Discovery.BeaconEnabled = req.BeaconEnabled
+	if req.BeaconPort > 0 {
+		next.Discovery.BeaconPort = req.BeaconPort
+	}
+	if req.BeaconIntervalSeconds > 0 {
+		next.Discovery.BeaconIntervalSeconds = req.BeaconIntervalSeconds
+	}
+	next.Discovery.Contenders = req.Contenders
 	if err := config.Validate(next); err != nil {
 		return err
 	}
@@ -293,6 +309,14 @@ func (a *App) SaveSettings(req DesktopSettingsDTO) error {
 	}
 	_, err := a.eng.ApplyConfig(next)
 	return err
+}
+
+// AnnounceNow triggers an immediate LAN UDP beacon and encrypted unicast announcement.
+func (a *App) AnnounceNow() (control.AnnounceResponse, error) {
+	if a.eng == nil {
+		return control.AnnounceResponse{}, fmt.Errorf("quorator engine is not initialized")
+	}
+	return a.eng.AnnounceNow(), nil
 }
 
 // RegenerateTLSCert creates a new self-signed certificate and swaps it live.

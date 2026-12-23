@@ -12,7 +12,7 @@
   "info": {
     "companyName": "ffmpeg-gui",
     "productName": "FFMPEG-GUI Quorator",
-    "productVersion": "0.1.0",
+    "productVersion": "0.2.0",
     "copyright": "Copyright (c) 2026 ffmpeg-gui contributors",
     "comments": "Lightweight HA-3B quorum witness (voter_only)"
   }

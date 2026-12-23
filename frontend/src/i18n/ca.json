@@ -15,7 +15,8 @@
     "start": "Iniciar RPC",
     "stop": "Aturar RPC",
     "uptime": "Actiu",
-    "uuid": "UUID del Testimoni"
+    "uuid": "UUID del Testimoni",
+    "beaconBadge": "BEACON :{{port}}"
   },
   "nav": {
     "quorum": "Quòrum en Directe",
@@ -85,6 +86,15 @@
     "keyFile": "Ruta Clau Privada PEM",
     "regenerateCert": "Regenerar Certificat Autosignat",
     "certRegenerated": "Nou certificat TLS autosignat generat i aplicat.",
+    "discoverySection": "Descobriment de Xarxa i Resiliència DHCP",
+    "beaconEnabled": "Beacon UDP en LAN (broadcast)",
+    "beaconPort": "Port UDP del Beacon",
+    "beaconInterval": "Interval del Beacon (s)",
+    "contendersLabel": "URLs Unicast de Contendents (opcional — buit a la mateixa LAN)",
+    "contendersPlaceholder": "ex. http://10.10.20.11:8000, http://10.10.20.13:8000",
+    "contendersHint": "A la mateixa LAN d'estudi, ffmpeg-gui detecta canvis d'IP via beacon UDP. Només afegeix URLs si travesses VLANs enrutades o VPN.",
+    "announceNow": "Anunciar Ara",
+    "announcedOk": "Anunci enviat (beacon: {{beacon}}, unicast: {{ok}}/{{total}}).",
     "desktopSection": "Comportament Desktop i Aparença",
     "autoStart": "Iniciar listener RPC automàticament en obrir",
     "minimizeToTray": "Minimitzar a la safata del sistema en tancar",

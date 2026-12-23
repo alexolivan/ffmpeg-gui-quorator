@@ -180,6 +180,19 @@ func (s *StateStore) ListTokens() []TokenView {
 	return out
 }
 
+// ActiveTokens returns copies of all active WitnessTokens (internal use only, e.g. encrypted unicast announce).
+func (s *StateStore) ActiveTokens() []WitnessToken {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var out []WitnessToken
+	for _, tok := range s.state.Tokens {
+		if tok.Status == StatusActive {
+			out = append(out, tok)
+		}
+	}
+	return out
+}
+
 // Counts returns total and active token counts.
 func (s *StateStore) Counts() (total int, active int) {
 	s.mu.RLock()

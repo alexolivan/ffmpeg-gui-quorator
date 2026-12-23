@@ -55,6 +55,14 @@ type LoggingConfig struct {
 	File   string
 }
 
+// DiscoveryConfig holds LAN UDP beacon and optional encrypted unicast announce settings.
+type DiscoveryConfig struct {
+	BeaconEnabled         bool
+	BeaconPort            int
+	BeaconIntervalSeconds int
+	Contenders            []string
+}
+
 // DesktopConfig holds UI and desktop tray preferences.
 type DesktopConfig struct {
 	AutoStart      bool
@@ -65,25 +73,27 @@ type DesktopConfig struct {
 
 // Config is the complete configuration model for ffmpeg-gui-quorator.
 type Config struct {
-	Witness WitnessConfig
-	RPC     RPCConfig
-	TLS     TLSConfig
-	Storage StorageConfig
-	Control ControlConfig
-	Logging LoggingConfig
-	Desktop DesktopConfig
+	Witness   WitnessConfig
+	RPC       RPCConfig
+	TLS       TLSConfig
+	Storage   StorageConfig
+	Control   ControlConfig
+	Logging   LoggingConfig
+	Discovery DiscoveryConfig
+	Desktop   DesktopConfig
 }
 
 // DefaultSystemConfig returns the standard system-wide headless configuration.
 func DefaultSystemConfig() *Config {
 	return &Config{
-		Witness: WitnessConfig{Name: "Quorator-Witness"},
-		RPC:     RPCConfig{Bind: "0.0.0.0", Port: 9443},
-		TLS:     TLSConfig{Mode: TLSAuto},
-		Storage: StorageConfig{DataDir: "/var/lib/ffmpeg-gui-quorator"},
-		Control: ControlConfig{Socket: "/run/ffmpeg-gui-quorator/ctl.sock"},
-		Logging: LoggingConfig{Level: "info", Format: "text", File: ""},
-		Desktop: DesktopConfig{AutoStart: true, MinimizeToTray: true, Language: "auto", Theme: "studio-dark"},
+		Witness:   WitnessConfig{Name: "Quorator-Witness"},
+		RPC:       RPCConfig{Bind: "0.0.0.0", Port: 9443},
+		TLS:       TLSConfig{Mode: TLSAuto},
+		Storage:   StorageConfig{DataDir: "/var/lib/ffmpeg-gui-quorator"},
+		Control:   ControlConfig{Socket: "/run/ffmpeg-gui-quorator/ctl.sock"},
+		Logging:   LoggingConfig{Level: "info", Format: "text", File: ""},
+		Discovery: DiscoveryConfig{BeaconEnabled: true, BeaconPort: 59990, BeaconIntervalSeconds: 5, Contenders: []string{}},
+		Desktop:   DesktopConfig{AutoStart: true, MinimizeToTray: true, Language: "auto", Theme: "studio-dark"},
 	}
 }
 
@@ -100,13 +110,14 @@ func DefaultUserConfig() *Config {
 		runtimeDir = filepath.Join(runtimeDir, "ffmpeg-gui-quorator")
 	}
 	return &Config{
-		Witness: WitnessConfig{Name: "Quorator-Witness"},
-		RPC:     RPCConfig{Bind: "0.0.0.0", Port: 9443},
-		TLS:     TLSConfig{Mode: TLSAuto},
-		Storage: StorageConfig{DataDir: filepath.Join(home, ".local", "share", "ffmpeg-gui-quorator")},
-		Control: ControlConfig{Socket: filepath.Join(runtimeDir, "ctl.sock")},
-		Logging: LoggingConfig{Level: "info", Format: "text", File: ""},
-		Desktop: DesktopConfig{AutoStart: true, MinimizeToTray: true, Language: "auto", Theme: "studio-dark"},
+		Witness:   WitnessConfig{Name: "Quorator-Witness"},
+		RPC:       RPCConfig{Bind: "0.0.0.0", Port: 9443},
+		TLS:       TLSConfig{Mode: TLSAuto},
+		Storage:   StorageConfig{DataDir: filepath.Join(home, ".local", "share", "ffmpeg-gui-quorator")},
+		Control:   ControlConfig{Socket: filepath.Join(runtimeDir, "ctl.sock")},
+		Logging:   LoggingConfig{Level: "info", Format: "text", File: ""},
+		Discovery: DiscoveryConfig{BeaconEnabled: true, BeaconPort: 59990, BeaconIntervalSeconds: 5, Contenders: []string{}},
+		Desktop:   DesktopConfig{AutoStart: true, MinimizeToTray: true, Language: "auto", Theme: "studio-dark"},
 	}
 }
 
@@ -140,6 +151,10 @@ func (c *Config) Clone() *Config {
 		return nil
 	}
 	cp := *c
+	if c.Discovery.Contenders != nil {
+		cp.Discovery.Contenders = make([]string, len(c.Discovery.Contenders))
+		copy(cp.Discovery.Contenders, c.Discovery.Contenders)
+	}
 	return &cp
 }
 
@@ -232,6 +247,26 @@ func assignField(cfg *Config, section, key, val string, lineNo int) error {
 		cfg.Logging.Format = strings.ToLower(val)
 	case "logging.file":
 		cfg.Logging.File = val
+	case "discovery.beacon_enabled":
+		b, err := parseBool(val)
+		if err != nil {
+			return fmt.Errorf("config line %d: invalid discovery.beacon_enabled %q", lineNo, val)
+		}
+		cfg.Discovery.BeaconEnabled = b
+	case "discovery.beacon_port":
+		p, err := strconv.Atoi(val)
+		if err != nil {
+			return fmt.Errorf("config line %d: invalid discovery.beacon_port %q", lineNo, val)
+		}
+		cfg.Discovery.BeaconPort = p
+	case "discovery.beacon_interval_seconds":
+		n, err := strconv.Atoi(val)
+		if err != nil {
+			return fmt.Errorf("config line %d: invalid discovery.beacon_interval_seconds %q", lineNo, val)
+		}
+		cfg.Discovery.BeaconIntervalSeconds = n
+	case "discovery.contenders":
+		cfg.Discovery.Contenders = ParseContenders(val)
 	case "desktop.auto_start":
 		b, err := parseBool(val)
 		if err != nil {
@@ -285,6 +320,27 @@ func Load(path string, base *Config, allowMissing bool) (*Config, error) {
 	return ParseINI(f, cfg)
 }
 
+// ParseContenders splits a comma/whitespace-separated list of contender URLs, trimming trailing slashes.
+func ParseContenders(raw string) []string {
+	fields := strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ',' || r == ';' || r == '\n' || r == '\r' || r == ' ' || r == '\t'
+	})
+	seen := make(map[string]struct{}, len(fields))
+	out := make([]string, 0, len(fields))
+	for _, f := range fields {
+		u := strings.TrimRight(strings.TrimSpace(f), "/")
+		if u == "" {
+			continue
+		}
+		if _, ok := seen[u]; ok {
+			continue
+		}
+		seen[u] = struct{}{}
+		out = append(out, u)
+	}
+	return out
+}
+
 // FormatINI renders Config as a clean INI document.
 func FormatINI(cfg *Config) string {
 	var b strings.Builder
@@ -294,6 +350,8 @@ func FormatINI(cfg *Config) string {
 	fmt.Fprintf(&b, "[storage]\ndata_dir = %s\n\n", cfg.Storage.DataDir)
 	fmt.Fprintf(&b, "[control]\nsocket = %s\n\n", cfg.Control.Socket)
 	fmt.Fprintf(&b, "[logging]\nlevel = %s\nformat = %s\nfile = %s\n\n", cfg.Logging.Level, cfg.Logging.Format, cfg.Logging.File)
+	fmt.Fprintf(&b, "[discovery]\nbeacon_enabled = %t\nbeacon_port = %d\nbeacon_interval_seconds = %d\ncontenders = %s\n\n",
+		cfg.Discovery.BeaconEnabled, cfg.Discovery.BeaconPort, cfg.Discovery.BeaconIntervalSeconds, strings.Join(cfg.Discovery.Contenders, ", "))
 	fmt.Fprintf(&b, "[desktop]\nauto_start = %t\nminimize_to_tray = %t\nlanguage = %s\ntheme = %s\n",
 		cfg.Desktop.AutoStart, cfg.Desktop.MinimizeToTray, cfg.Desktop.Language, cfg.Desktop.Theme)
 	return b.String()
@@ -381,6 +439,30 @@ func ApplyEnv(cfg *Config) error {
 	if v, ok := os.LookupEnv("QUORATOR_LOG_FILE"); ok {
 		cfg.Logging.File = strings.TrimSpace(v)
 	}
+	if v := strings.TrimSpace(os.Getenv("QUORATOR_BEACON_ENABLED")); v != "" {
+		b, err := parseBool(v)
+		if err != nil {
+			return fmt.Errorf("QUORATOR_BEACON_ENABLED invalid: %w", err)
+		}
+		cfg.Discovery.BeaconEnabled = b
+	}
+	if v := strings.TrimSpace(os.Getenv("QUORATOR_BEACON_PORT")); v != "" {
+		p, err := strconv.Atoi(v)
+		if err != nil {
+			return fmt.Errorf("QUORATOR_BEACON_PORT invalid: %w", err)
+		}
+		cfg.Discovery.BeaconPort = p
+	}
+	if v := strings.TrimSpace(os.Getenv("QUORATOR_BEACON_INTERVAL")); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			return fmt.Errorf("QUORATOR_BEACON_INTERVAL invalid: %w", err)
+		}
+		cfg.Discovery.BeaconIntervalSeconds = n
+	}
+	if v, ok := os.LookupEnv("QUORATOR_CONTENDERS"); ok {
+		cfg.Discovery.Contenders = ParseContenders(v)
+	}
 	return nil
 }
 
@@ -419,6 +501,18 @@ func Validate(cfg *Config) error {
 	case "text", "json":
 	default:
 		return fmt.Errorf("invalid logging.format %q", cfg.Logging.Format)
+	}
+	if cfg.Discovery.BeaconPort < 1 || cfg.Discovery.BeaconPort > 65535 {
+		return fmt.Errorf("discovery.beacon_port %d out of range [1, 65535]", cfg.Discovery.BeaconPort)
+	}
+	if cfg.Discovery.BeaconIntervalSeconds < 2 || cfg.Discovery.BeaconIntervalSeconds > 60 {
+		return fmt.Errorf("discovery.beacon_interval_seconds %d out of range [2, 60]", cfg.Discovery.BeaconIntervalSeconds)
+	}
+	for _, cURL := range cfg.Discovery.Contenders {
+		trimmed := strings.ToLower(strings.TrimSpace(cURL))
+		if !strings.HasPrefix(trimmed, "http://") && !strings.HasPrefix(trimmed, "https://") {
+			return fmt.Errorf("invalid discovery.contenders URL %q (must start with http:// or https://)", cURL)
+		}
 	}
 	return nil
 }

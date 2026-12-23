@@ -20,6 +20,10 @@ func TestSaveAndLoadRoundTrip(t *testing.T) {
 	orig.Logging.Level = "debug"
 	orig.Logging.Format = "json"
 	orig.Logging.File = filepath.Join(dir, "quorator.log")
+	orig.Discovery.BeaconEnabled = false
+	orig.Discovery.BeaconPort = 59991
+	orig.Discovery.BeaconIntervalSeconds = 10
+	orig.Discovery.Contenders = []string{"http://10.10.20.11:8000", "https://10.10.20.13:8443"}
 	orig.Desktop.AutoStart = false
 	orig.Desktop.MinimizeToTray = false
 	orig.Desktop.Language = "es"
@@ -41,8 +45,16 @@ func TestSaveAndLoadRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load failed: %v", err)
 	}
-	if *loaded != *orig {
+	if loaded.Witness != orig.Witness || loaded.RPC != orig.RPC || loaded.TLS != orig.TLS || loaded.Storage != orig.Storage || loaded.Control != orig.Control || loaded.Logging != orig.Logging || loaded.Desktop != orig.Desktop {
 		t.Fatalf("round-trip mismatch:\n got: %+v\nwant: %+v", *loaded, *orig)
+	}
+	if loaded.Discovery.BeaconEnabled != orig.Discovery.BeaconEnabled ||
+		loaded.Discovery.BeaconPort != orig.Discovery.BeaconPort ||
+		loaded.Discovery.BeaconIntervalSeconds != orig.Discovery.BeaconIntervalSeconds ||
+		len(loaded.Discovery.Contenders) != 2 ||
+		loaded.Discovery.Contenders[0] != "http://10.10.20.11:8000" ||
+		loaded.Discovery.Contenders[1] != "https://10.10.20.13:8443" {
+		t.Fatalf("discovery round-trip mismatch:\n got: %+v\nwant: %+v", loaded.Discovery, orig.Discovery)
 	}
 	if loaded.Scheme() != "http" {
 		t.Fatalf("Scheme() = %q, want http", loaded.Scheme())
@@ -84,6 +96,12 @@ func TestEnvOverridesAndValidation(t *testing.T) {
 	badFormat.Logging.Format = "xml"
 	if err := Validate(badFormat); err == nil {
 		t.Fatal("expected error for invalid logging.format")
+	}
+
+	badContender := DefaultSystemConfig()
+	badContender.Discovery.Contenders = []string{"ftp://10.0.0.1"}
+	if err := Validate(badContender); err == nil {
+		t.Fatal("expected error for invalid contender scheme")
 	}
 }
 

@@ -16,6 +16,8 @@ Options:
   --tls-cert <path>     Custom TLS certificate PEM path (when --tls custom)
   --tls-key <path>      Custom TLS private key PEM path (when --tls custom)
   --name <name>         Witness display name (default: Quorator-Witness)
+  --beacon <true|false> Enable LAN UDP beacon on port 59990 (default: true)
+  --contenders <urls>   Optional comma-separated ffmpeg-gui URLs for unicast announce
   -y, --yes             Non-interactive mode (accept defaults / CLI flags)
   -h, --help            Show this help message
 EOF
@@ -29,6 +31,8 @@ RPC_PORT="9443"
 TLS_MODE="auto"
 TLS_CERT=""
 TLS_KEY=""
+BEACON_ENABLED="true"
+CONTENDERS=""
 
 NAME_SET=false
 BIND_SET=false
@@ -45,6 +49,8 @@ while [[ "$#" -gt 0 ]]; do
         --tls-cert) TLS_CERT="$2"; shift 2 ;;
         --tls-key) TLS_KEY="$2"; shift 2 ;;
         --name) WITNESS_NAME="$2"; NAME_SET=true; shift 2 ;;
+        --beacon) BEACON_ENABLED="${2,,}"; shift 2 ;;
+        --contenders) CONTENDERS="$2"; shift 2 ;;
         -y|--yes) ASSUME_YES=true; shift ;;
         -h|--help) show_help; exit 0 ;;
         *) echo "Unknown parameter: $1" >&2; show_help; exit 1 ;;
@@ -175,6 +181,12 @@ socket = $CTL_SOCK
 level = info
 format = text
 file =
+
+[discovery]
+beacon_enabled = $BEACON_ENABLED
+beacon_port = 59990
+beacon_interval_seconds = 5
+contenders = $CONTENDERS
 EOF
         chmod 0640 "$CONF_FILE"
     fi
@@ -229,6 +241,12 @@ socket = $CTL_SOCK
 level = info
 format = text
 file =
+
+[discovery]
+beacon_enabled = $BEACON_ENABLED
+beacon_port = 59990
+beacon_interval_seconds = 5
+contenders = $CONTENDERS
 EOF
         chmod 0640 "$CONF_FILE"
     fi

@@ -2,6 +2,7 @@
 package control
 
 import (
+	"github.com/alexolivan/ffmpeg-gui-quorator/internal/discovery"
 	"github.com/alexolivan/ffmpeg-gui-quorator/internal/election"
 	"github.com/alexolivan/ffmpeg-gui-quorator/internal/store"
 )
@@ -19,9 +20,16 @@ type StatusResponse struct {
 	UptimeSeconds int64                    `json:"uptime_seconds"`
 	TokensTotal   int                      `json:"tokens_total"`
 	TokensActive  int                      `json:"tokens_active"`
+	BeaconEnabled bool                     `json:"beacon_enabled"`
+	BeaconPort    int                      `json:"beacon_port"`
+	Contenders    []string                 `json:"contenders"`
+	LocalIPs      []string                 `json:"local_ips"`
 	Leases        []election.LeaseSnapshot `json:"leases"`
 	RecentEvents  []election.VoterEvent    `json:"recent_events"`
 }
+
+// AnnounceResponse reports a manual discovery announcement result.
+type AnnounceResponse = discovery.AnnounceReport
 
 // CreateTokenRequest holds parameters for issuing a new Join Token.
 type CreateTokenRequest struct {

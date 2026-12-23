@@ -65,6 +65,10 @@ func (f *fakeBackend) ReloadFromDisk() (ReloadResponse, error) {
 	return ReloadResponse{Status: "reloaded", TLSMode: "auto", Listen: "0.0.0.0:9443"}, nil
 }
 
+func (f *fakeBackend) AnnounceNow() AnnounceResponse {
+	return AnnounceResponse{BeaconSent: true, LocalIPs: []string{"127.0.0.1"}}
+}
+
 func TestUnixControlSocketEndToEnd(t *testing.T) {
 	dir := t.TempDir()
 	sockPath := filepath.Join(dir, "ctl.sock")

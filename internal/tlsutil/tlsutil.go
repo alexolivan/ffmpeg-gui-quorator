@@ -79,6 +79,9 @@ func RegenerateSelfSigned(dataDir string, extraIPs []string) (*tls.Config, error
 	dnsNames := []string{"localhost"}
 	if host, err := os.Hostname(); err == nil && host != "" && host != "localhost" {
 		dnsNames = append(dnsNames, host)
+		if !hasSuffixFold(host, ".local") {
+			dnsNames = append(dnsNames, host+".local")
+		}
 	}
 
 	ipSet := map[string]net.IP{
@@ -137,6 +140,53 @@ func RegenerateSelfSigned(dataDir string, extraIPs []string) (*tls.Config, error
 		MinVersion:   tls.VersionTLS12,
 		Certificates: []tls.Certificate{tlsCert},
 	}, nil
+}
+
+// CertCoversIPs reports whether the persisted auto-generated certificate includes all supplied IPs in its SANs.
+func CertCoversIPs(dataDir string, ips []string) bool {
+	certPath, keyPath := AutoCertPaths(dataDir)
+	tlsCert, err := tls.LoadX509KeyPair(certPath, keyPath)
+	if err != nil || len(tlsCert.Certificate) == 0 {
+		return false
+	}
+	leaf, err := x509.ParseCertificate(tlsCert.Certificate[0])
+	if err != nil {
+		return false
+	}
+	present := make(map[string]struct{}, len(leaf.IPAddresses))
+	for _, ip := range leaf.IPAddresses {
+		present[ip.String()] = struct{}{}
+	}
+	for _, raw := range ips {
+		parsed := net.ParseIP(raw)
+		if parsed == nil {
+			continue
+		}
+		if _, ok := present[parsed.String()]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func hasSuffixFold(s, suffix string) bool {
+	if len(s) < len(suffix) {
+		return false
+	}
+	tail := s[len(s)-len(suffix):]
+	for i := 0; i < len(suffix); i++ {
+		a, b := tail[i], suffix[i]
+		if a >= 'A' && a <= 'Z' {
+			a += 'a' - 'A'
+		}
+		if b >= 'A' && b <= 'Z' {
+			b += 'a' - 'A'
+		}
+		if a != b {
+			return false
+		}
+	}
+	return true
 }
 
 func writeFileMode(path string, data []byte, mode os.FileMode) error {
