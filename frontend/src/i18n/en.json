@@ -20,18 +20,18 @@
   },
   "nav": {
     "quorum": "Live Quorum",
-    "keys": "Witness Keys",
+    "keys": "Peer Keys",
     "settings": "Settings"
   },
   "quorum": {
     "activeLeasesTitle": "Active Cluster Leases",
     "emptyLeases": "No active election leases held right now.",
     "trigger": "Trigger",
-    "leader": "Leader Node",
+    "leader": "Active Node",
     "weight": "Weight",
     "epoch": "Epoch",
     "ttlRemaining": "Lease TTL",
-    "locked": "LOCKED",
+    "locked": "ACTIVE",
     "expired": "EXPIRED",
     "release": "Release",
     "releaseConfirm": "Force-release active lease for trigger '{{trigger}}'? Only use if the leader node failed abruptly.",
@@ -44,8 +44,8 @@
     "colEpoch": "Epoch"
   },
   "keys": {
-    "title": "Authorized Witness Keys",
-    "generateBtn": "+ Generate Witness Token",
+    "title": "Authorized Peer Keys",
+    "generateBtn": "+ Generate Peer Key",
     "emptyKeys": "No witness tokens issued yet. Generate one dedicated token per ffmpeg-gui node.",
     "alias": "Alias",
     "tokenId": "Token ID",
@@ -66,7 +66,7 @@
     "sharedTooltip": "Multiple peers are using this token simultaneously ({{peers}}). Issue one dedicated token per ffmpeg-gui node."
   },
   "modal": {
-    "title": "Generate Witness Join Token",
+    "title": "Generate Peer Join Token",
     "aliasLabel": "Node Alias (1 token per node)",
     "aliasPlaceholder": "e.g. codec-main / test1",
     "localIpLabel": "Detected Local LAN IP",

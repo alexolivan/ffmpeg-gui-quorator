@@ -100,6 +100,7 @@ export function App() {
           <LiveQuorumView
             leases={snap.status.leases}
             events={snap.events}
+            tokens={snap.tokens}
             onReleaseLease={async (key) => {
               await wailsClient.forceReleaseLease(key);
               await refresh();

@@ -156,3 +156,53 @@ func TestRingBufferCapAndConcurrency(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestLeaderAndEventAliasPreserved(t *testing.T) {
+	now := time.Unix(1766049500, 0).UTC()
+	store := NewLeaseStore(func() time.Time { return now })
+
+	store.HandleVote(VoteRequest{
+		TriggerKey:      "lab_election",
+		CandidateNodeID: "11111111-2222-3333-4444-555555555555",
+		CandidateName:   "test1",
+		LeaseTTLSeconds: 10,
+	}, "w1", "voter_only")
+
+	st := store.GetStatus("w1", "voter_only")
+	lease := st.Leases["lab_election"]
+	if lease.LeaderAlias != "test1" {
+		t.Fatalf("expected LeaderAlias=test1, got %q", lease.LeaderAlias)
+	}
+	if len(st.RecentEvents) == 0 || st.RecentEvents[0].NodeAlias != "test1" {
+		t.Fatalf("expected acquired event NodeAlias=test1, got %+v", st.RecentEvents)
+	}
+
+	// Stepdown preserves alias in event
+	sd := store.HandleStepDown(StepDownRequest{
+		TriggerKey: "lab_election",
+		NodeID:     "11111111-2222-3333-4444-555555555555",
+	})
+	if !sd.Released {
+		t.Fatal("expected stepdown release")
+	}
+	st = store.GetStatus("w1", "voter_only")
+	if st.RecentEvents[0].Event != "LEASE_STEPDOWN" || st.RecentEvents[0].NodeAlias != "test1" {
+		t.Fatalf("expected LEASE_STEPDOWN with alias test1, got %+v", st.RecentEvents[0])
+	}
+
+	// Manual release preserves alias
+	store.HandleVote(VoteRequest{
+		TriggerKey:      "lab_election",
+		CandidateNodeID: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+		CandidateName:   "test5",
+		LeaseTTLSeconds: 10,
+	}, "w1", "voter_only")
+	rel, snap := store.ForceRelease("lab_election")
+	if !rel || snap == nil || snap.LeaderAlias != "test5" {
+		t.Fatalf("expected ForceRelease alias test5, got rel=%v snap=%+v", rel, snap)
+	}
+	st = store.GetStatus("w1", "voter_only")
+	if st.RecentEvents[0].Event != "LEASE_MANUAL_RELEASE" || st.RecentEvents[0].NodeAlias != "test5" {
+		t.Fatalf("expected LEASE_MANUAL_RELEASE with alias test5, got %+v", st.RecentEvents[0])
+	}
+}

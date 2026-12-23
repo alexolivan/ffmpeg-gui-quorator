@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-23
+
+### Added
+- **Human Peer Alias Propagation (`internal/election/lease_store.go`, `internal/rpc/handler.go`, `LiveQuorumView.tsx`)**:
+  - Propagated `candidate_name` / `node_name` (preferring the configured token alias) into `LeaseSnapshot.leader_alias` and `VoterEvent.node_alias` so `Live Quorum` displays human-readable peer names with compact short-IDs (full UUID in tooltip) across active leases and transition logs.
+
+### Changed
+- **Peer Keys & Unified ACTIVE Terminology (`frontend/src/i18n/`, `WitnessKeysView.tsx`, `LiveQuorumView.tsx`)**:
+  - Renamed `Witness Keys` → `Peer Keys` across `en`/`es`/`ca`, removed redundant per-row `token_id` Copy buttons (retaining `Copy` in `GenerateTokenModal` for `FGPEER-...`), and unified lease terminology to `Active Node` / `ACTIVE`.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added

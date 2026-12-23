@@ -16,6 +16,7 @@ export const AVAILABLE_THEMES: ThemeName[] = [
 export interface LeaseSnapshot {
   trigger_key: string;
   leader_node_id: string;
+  leader_alias?: string;
   leader_weight: number;
   epoch: number;
   ttl_seconds: number;
@@ -27,6 +28,7 @@ export interface VoterEvent {
   event: string;
   trigger_key: string;
   node_id?: string;
+  node_alias?: string;
   epoch: number;
 }
 

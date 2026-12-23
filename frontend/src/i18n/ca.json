@@ -20,18 +20,18 @@
   },
   "nav": {
     "quorum": "Quòrum en Directe",
-    "keys": "Claus Testimoni",
+    "keys": "Claus de Peers",
     "settings": "Configuració"
   },
   "quorum": {
     "activeLeasesTitle": "Leases Actius del Clúster",
     "emptyLeases": "No hi ha leases d'elecció actius en aquest moment.",
     "trigger": "Trigger",
-    "leader": "Node Líder",
+    "leader": "Node Actiu",
     "weight": "Pes",
     "epoch": "Època",
     "ttlRemaining": "TTL del Lease",
-    "locked": "BLOCAT",
+    "locked": "ACTIU",
     "expired": "EXPIRAT",
     "release": "Alliberar",
     "releaseConfirm": "Forçar l'alliberament del lease actiu per a '{{trigger}}'? Fes-ho només si el líder ha caigut abruptament.",
@@ -44,8 +44,8 @@
     "colEpoch": "Època"
   },
   "keys": {
-    "title": "Claus Autoritzades del Testimoni",
-    "generateBtn": "+ Generar Token de Testimoni",
+    "title": "Claus de Peers Autoritzats",
+    "generateBtn": "+ Generar Clau de Peer",
     "emptyKeys": "Encara no hi ha tokens emesos. Genera un token dedicat per a cada node ffmpeg-gui.",
     "alias": "Àlies",
     "tokenId": "ID de Token",
@@ -66,7 +66,7 @@
     "sharedTooltip": "Diversos peers estan utilitzant aquest token simultàniament ({{peers}}). Emet un token dedicat per a cada node ffmpeg-gui."
   },
   "modal": {
-    "title": "Generar Join Token de Testimoni",
+    "title": "Generar Join Token de Peer",
     "aliasLabel": "Àlies del Node (1 token per node)",
     "aliasPlaceholder": "ex. codec-principal / test1",
     "localIpLabel": "IP LAN Local Detectada",

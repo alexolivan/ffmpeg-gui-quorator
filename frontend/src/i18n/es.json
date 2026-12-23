@@ -20,18 +20,18 @@
   },
   "nav": {
     "quorum": "Quórum en Vivo",
-    "keys": "Claves Testigo",
+    "keys": "Claves de Peers",
     "settings": "Ajustes"
   },
   "quorum": {
     "activeLeasesTitle": "Leases Activos del Clúster",
     "emptyLeases": "No hay leases de elección activos en este momento.",
     "trigger": "Trigger",
-    "leader": "Nodo Líder",
+    "leader": "Nodo Activo",
     "weight": "Peso",
     "epoch": "Época",
     "ttlRemaining": "TTL del Lease",
-    "locked": "BLOQUEADO",
+    "locked": "ACTIVO",
     "expired": "EXPIRADO",
     "release": "Liberar",
     "releaseConfirm": "¿Forzar la liberación del lease activo para '{{trigger}}'? Úsalo solo si el líder cayó abruptamente.",
@@ -44,8 +44,8 @@
     "colEpoch": "Época"
   },
   "keys": {
-    "title": "Claves Autorizadas del Testigo",
-    "generateBtn": "+ Generar Token de Testigo",
+    "title": "Claves de Peers Autorizados",
+    "generateBtn": "+ Generar Clave de Peer",
     "emptyKeys": "Aún no hay tokens emitidos. Genera un token dedicado por cada nodo ffmpeg-gui.",
     "alias": "Alias",
     "tokenId": "ID de Token",
@@ -66,7 +66,7 @@
     "sharedTooltip": "Varios peers están usando este token simultáneamente ({{peers}}). Emite un token dedicado por cada nodo ffmpeg-gui."
   },
   "modal": {
-    "title": "Generar Join Token de Testigo",
+    "title": "Generar Join Token de Peer",
     "aliasLabel": "Alias del Nodo (1 token por nodo)",
     "aliasPlaceholder": "ej. codec-principal / test1",
     "localIpLabel": "IP LAN Local Detectada",

@@ -15,6 +15,7 @@ const maxEventHistory = 50
 type VoteRequest struct {
 	TriggerKey      string  `json:"trigger_key"`
 	CandidateNodeID string  `json:"candidate_node_id"`
+	CandidateName   string  `json:"candidate_name,omitempty"`
 	CandidateWeight int     `json:"candidate_weight"`
 	CandidateState  string  `json:"candidate_state,omitempty"`
 	Epoch           int     `json:"epoch"`
@@ -41,6 +42,7 @@ type VoteResponse struct {
 type StepDownRequest struct {
 	TriggerKey string `json:"trigger_key"`
 	NodeID     string `json:"node_id"`
+	NodeName   string `json:"node_name,omitempty"`
 	Epoch      int    `json:"epoch,omitempty"`
 	Reason     string `json:"reason,omitempty"`
 }
@@ -57,6 +59,7 @@ type StepDownResponse struct {
 type LeaseSnapshot struct {
 	TriggerKey            string  `json:"trigger_key"`
 	LeaderNodeID          string  `json:"leader_node_id"`
+	LeaderAlias           string  `json:"leader_alias,omitempty"`
 	LeaderWeight          int     `json:"leader_weight"`
 	Epoch                 int     `json:"epoch"`
 	TTLSeconds            float64 `json:"ttl_seconds"`
@@ -69,6 +72,7 @@ type VoterEvent struct {
 	Event      string `json:"event"`
 	TriggerKey string `json:"trigger_key"`
 	NodeID     string `json:"node_id,omitempty"`
+	NodeAlias  string `json:"node_alias,omitempty"`
 	Epoch      int    `json:"epoch"`
 }
 
@@ -84,6 +88,7 @@ type VoterStatusResponse struct {
 type voterLease struct {
 	triggerKey             string
 	leaderNodeID           string
+	leaderAlias            string
 	leaderWeight           int
 	epoch                  int
 	grantedAt              time.Time
@@ -162,15 +167,17 @@ func (s *LeaseStore) HandleVote(req VoteRequest, localNodeID, localRole string) 
 
 	var resp VoteResponse
 	if !exists {
+		candAlias := strings.TrimSpace(req.CandidateName)
 		s.leases[triggerKey] = &voterLease{
 			triggerKey:   triggerKey,
 			leaderNodeID: candID,
+			leaderAlias:  candAlias,
 			leaderWeight: candWeight,
 			epoch:        epoch,
 			grantedAt:    now,
 			ttl:          ttl,
 		}
-		ev := s.recordEventLocked(now, "LEASE_ACQUIRED", triggerKey, candID, epoch)
+		ev := s.recordEventLocked(now, "LEASE_ACQUIRED", triggerKey, candID, candAlias, epoch)
 		emitted = append(emitted, ev)
 		resp = VoteResponse{
 			Status:                "OK",
@@ -189,6 +196,9 @@ func (s *LeaseStore) HandleVote(req VoteRequest, localNodeID, localRole string) 
 		lease.grantedAt = now
 		lease.ttl = ttl
 		lease.leaderWeight = candWeight
+		if candAlias := strings.TrimSpace(req.CandidateName); candAlias != "" {
+			lease.leaderAlias = candAlias
+		}
 		if epoch > lease.epoch {
 			lease.epoch = epoch
 		}
@@ -258,8 +268,12 @@ func (s *LeaseStore) HandleStepDown(req StepDownRequest) StepDownResponse {
 	lease, exists := s.leases[triggerKey]
 	released := false
 	if exists && lease.leaderNodeID == nodeID {
+		alias := lease.leaderAlias
+		if reqAlias := strings.TrimSpace(req.NodeName); reqAlias != "" {
+			alias = reqAlias
+		}
 		delete(s.leases, triggerKey)
-		emitted = append(emitted, s.recordEventLocked(now, "LEASE_STEPDOWN", triggerKey, nodeID, lease.epoch))
+		emitted = append(emitted, s.recordEventLocked(now, "LEASE_STEPDOWN", triggerKey, nodeID, alias, lease.epoch))
 		released = true
 	}
 	cb := s.onEvent
@@ -291,6 +305,7 @@ func (s *LeaseStore) ForceRelease(triggerKey string) (bool, *LeaseSnapshot) {
 		sCopy := LeaseSnapshot{
 			TriggerKey:            lease.triggerKey,
 			LeaderNodeID:          lease.leaderNodeID,
+			LeaderAlias:           lease.leaderAlias,
 			LeaderWeight:          lease.leaderWeight,
 			Epoch:                 lease.epoch,
 			TTLSeconds:            round2(lease.ttl.Seconds()),
@@ -298,7 +313,7 @@ func (s *LeaseStore) ForceRelease(triggerKey string) (bool, *LeaseSnapshot) {
 		}
 		snap = &sCopy
 		delete(s.leases, key)
-		emitted = append(emitted, s.recordEventLocked(now, "LEASE_MANUAL_RELEASE", key, lease.leaderNodeID, lease.epoch))
+		emitted = append(emitted, s.recordEventLocked(now, "LEASE_MANUAL_RELEASE", key, lease.leaderNodeID, lease.leaderAlias, lease.epoch))
 		released = true
 	}
 	cb := s.onEvent
@@ -320,6 +335,7 @@ func (s *LeaseStore) GetStatus(localNodeID, localRole string) VoterStatusRespons
 		leasesOut[k] = LeaseSnapshot{
 			TriggerKey:            k,
 			LeaderNodeID:          lease.leaderNodeID,
+			LeaderAlias:           lease.leaderAlias,
 			LeaderWeight:          lease.leaderWeight,
 			Epoch:                 lease.epoch,
 			TTLSeconds:            round2(lease.ttl.Seconds()),
@@ -370,17 +386,18 @@ func (s *LeaseStore) pruneExpiredLocked(now time.Time) []VoterEvent {
 	for _, k := range expiredKeys {
 		lease := s.leases[k]
 		delete(s.leases, k)
-		out = append(out, s.recordEventLocked(now, "LEASE_EXPIRED", k, lease.leaderNodeID, lease.epoch))
+		out = append(out, s.recordEventLocked(now, "LEASE_EXPIRED", k, lease.leaderNodeID, lease.leaderAlias, lease.epoch))
 	}
 	return out
 }
 
-func (s *LeaseStore) recordEventLocked(now time.Time, event, triggerKey, nodeID string, epoch int) VoterEvent {
+func (s *LeaseStore) recordEventLocked(now time.Time, event, triggerKey, nodeID, nodeAlias string, epoch int) VoterEvent {
 	ev := VoterEvent{
 		Timestamp:  now.UTC().Format(time.RFC3339Nano),
 		Event:      event,
 		TriggerKey: triggerKey,
 		NodeID:     nodeID,
+		NodeAlias:  nodeAlias,
 		Epoch:      epoch,
 	}
 	if len(s.events) >= maxEventHistory {

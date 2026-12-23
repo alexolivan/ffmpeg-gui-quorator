@@ -27,17 +27,6 @@ export function WitnessKeysView({
 }: WitnessKeysViewProps) {
   const { t } = useTranslation();
   const [modalOpen, setModalOpen] = useState(false);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-
-  const handleCopyTokenId = async (tokenId: string) => {
-    try {
-      await navigator.clipboard.writeText(tokenId);
-      setCopiedId(tokenId);
-      setTimeout(() => setCopiedId((prev) => (prev === tokenId ? null : prev)), 1500);
-    } catch {
-      // Clipboard may be unavailable.
-    }
-  };
 
   const statusBadge = (status: string) => {
     switch (status) {
@@ -110,17 +99,8 @@ export function WitnessKeysView({
                         <div className="font-semibold truncate" title={tok.alias}>
                           {tok.alias}
                         </div>
-                        <div className="flex items-center gap-1.5 mt-0.5 font-mono text-[11px] text-[var(--text-secondary)] min-w-0">
-                          <span className="truncate select-all" title={tok.token_id}>
-                            {tok.token_id}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => void handleCopyTokenId(tok.token_id)}
-                            className="shrink-0 px-1.5 py-0 text-[10px] rounded border border-[var(--glass-border)] hover:border-brand-lime/50 text-[var(--text-primary)] cursor-pointer"
-                          >
-                            {copiedId === tok.token_id ? t('app.copied') : t('app.copy')}
-                          </button>
+                        <div className="mt-0.5 font-mono text-[11px] text-[var(--text-secondary)] truncate" title={tok.token_id}>
+                          {tok.token_id}
                         </div>
                       </td>
                       <td className="py-2.5 pr-3">

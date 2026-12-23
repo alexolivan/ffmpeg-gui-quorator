@@ -1,10 +1,18 @@
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { LeaseSnapshot, VoterEvent } from '../types/quorator';
+import type { LeaseSnapshot, TokenView, VoterEvent } from '../types/quorator';
 
 interface LiveQuorumViewProps {
   leases: LeaseSnapshot[];
   events: VoterEvent[];
+  tokens: TokenView[];
   onReleaseLease: (triggerKey: string) => void;
+}
+
+interface NodeDisplay {
+  primary: string;
+  secondary: string | null;
+  fullId: string;
 }
 
 function formatEventTime(iso: string): string {
@@ -13,8 +21,36 @@ function formatEventTime(iso: string): string {
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
-export function LiveQuorumView({ leases, events, onReleaseLease }: LiveQuorumViewProps) {
+function resolveNodeDisplay(
+  nodeId: string | undefined,
+  explicitAlias: string | undefined,
+  tokenAliasMap: Map<string, string>
+): NodeDisplay {
+  const cleanId = (nodeId || '').trim();
+  const shortId = cleanId.length > 12 ? `${cleanId.slice(0, 8)}…` : cleanId;
+  const alias = (explicitAlias || '').trim() || (cleanId ? tokenAliasMap.get(cleanId) || '' : '');
+  if (!cleanId && !alias) {
+    return { primary: '-', secondary: null, fullId: '-' };
+  }
+  return {
+    primary: alias || shortId,
+    secondary: alias && shortId ? shortId : null,
+    fullId: cleanId || alias,
+  };
+}
+
+export function LiveQuorumView({ leases, events, tokens, onReleaseLease }: LiveQuorumViewProps) {
   const { t } = useTranslation();
+
+  const tokenAliasMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const tok of tokens) {
+      if (tok.last_candidate_id && tok.alias) {
+        map.set(tok.last_candidate_id, tok.alias);
+      }
+    }
+    return map;
+  }, [tokens]);
 
   const handleReleaseClick = (triggerKey: string) => {
     if (window.confirm(t('quorum.releaseConfirm', { trigger: triggerKey }))) {
@@ -38,6 +74,11 @@ export function LiveQuorumView({ leases, events, onReleaseLease }: LiveQuorumVie
                   ? Math.max(0, Math.min(100, (lease.lease_remaining_seconds / lease.ttl_seconds) * 100))
                   : 0;
               const locked = lease.lease_remaining_seconds > 0;
+              const nodeDisp = resolveNodeDisplay(
+                lease.leader_node_id,
+                lease.leader_alias,
+                tokenAliasMap
+              );
               return (
                 <div
                   key={lease.trigger_key}
@@ -70,12 +111,19 @@ export function LiveQuorumView({ leases, events, onReleaseLease }: LiveQuorumVie
                     </div>
                   </div>
 
-                  <div className="text-xs grid grid-cols-3 gap-2 font-mono">
-                    <div className="col-span-2 truncate" title={lease.leader_node_id}>
-                      <span className="text-[var(--text-secondary)]">{t('quorum.leader')}: </span>
-                      <span>{lease.leader_node_id}</span>
+                  <div className="text-xs flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex items-baseline gap-1.5 truncate" title={nodeDisp.fullId}>
+                      <span className="text-[var(--text-secondary)] shrink-0">{t('quorum.leader')}:</span>
+                      <span className="font-semibold text-[var(--text-primary)] truncate">
+                        {nodeDisp.primary}
+                      </span>
+                      {nodeDisp.secondary && (
+                        <span className="text-[10px] font-mono text-[var(--text-secondary)] shrink-0">
+                          ({nodeDisp.secondary})
+                        </span>
+                      )}
                     </div>
-                    <div className="text-right">
+                    <div className="text-right font-mono shrink-0">
                       <span className="text-[var(--text-secondary)]">{t('quorum.weight')}: </span>
                       <span>{lease.leader_weight}</span>
                     </div>
@@ -122,26 +170,36 @@ export function LiveQuorumView({ leases, events, onReleaseLease }: LiveQuorumVie
                 </tr>
               </thead>
               <tbody className="font-mono">
-                {events.map((ev, idx) => (
-                  <tr key={`${ev.timestamp}-${idx}`} className="border-b border-[var(--glass-border)]/50">
-                    <td
-                      className="py-1.5 pr-3 whitespace-nowrap text-[var(--text-secondary)]"
-                      title={ev.timestamp}
-                    >
-                      {formatEventTime(ev.timestamp)}
-                    </td>
-                    <td className="py-1.5 pr-3 text-brand-blue truncate" title={ev.event}>
-                      {ev.event}
-                    </td>
-                    <td className="py-1.5 pr-3 truncate" title={ev.trigger_key}>
-                      {ev.trigger_key}
-                    </td>
-                    <td className="py-1.5 pr-3 truncate" title={ev.node_id || '-'}>
-                      {ev.node_id || '-'}
-                    </td>
-                    <td className="py-1.5 text-right">{ev.epoch}</td>
-                  </tr>
-                ))}
+                {events.map((ev, idx) => {
+                  const nodeDisp = resolveNodeDisplay(ev.node_id, ev.node_alias, tokenAliasMap);
+                  return (
+                    <tr key={`${ev.timestamp}-${idx}`} className="border-b border-[var(--glass-border)]/50">
+                      <td
+                        className="py-1.5 pr-3 whitespace-nowrap text-[var(--text-secondary)]"
+                        title={ev.timestamp}
+                      >
+                        {formatEventTime(ev.timestamp)}
+                      </td>
+                      <td className="py-1.5 pr-3 text-brand-blue truncate" title={ev.event}>
+                        {ev.event}
+                      </td>
+                      <td className="py-1.5 pr-3 truncate" title={ev.trigger_key}>
+                        {ev.trigger_key}
+                      </td>
+                      <td className="py-1.5 pr-3 truncate" title={nodeDisp.fullId}>
+                        <span className="font-sans font-semibold text-[var(--text-primary)]">
+                          {nodeDisp.primary}
+                        </span>
+                        {nodeDisp.secondary && (
+                          <span className="ml-1.5 text-[10px] font-mono text-[var(--text-secondary)]">
+                            {nodeDisp.secondary}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-1.5 text-right">{ev.epoch}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

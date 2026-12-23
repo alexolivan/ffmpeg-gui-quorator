@@ -167,6 +167,11 @@ func (h *handler) handleRPC(w http.ResponseWriter, r *http.Request) {
 
 	case "HA_ELECTION_VOTE":
 		voteReq := parseVoteRequest(reqPayload)
+		if alias := strings.TrimSpace(tok.Alias); alias != "" {
+			voteReq.CandidateName = alias
+		} else {
+			voteReq.CandidateName = firstString(reqPayload["candidate_name"])
+		}
 		voteResp := h.deps.Leases.HandleVote(voteReq, nodeID, crypto.RoleVoterOnly)
 		if voteResp.Reason == "LEASE_RENEWED" {
 			h.deps.Logger.Debug("lease renewed", "trigger_key", voteResp.TriggerKey, "leader", voteResp.LeaderNodeID, "epoch", voteResp.Epoch, "step_down_rec", voteResp.StepDownRecommended)
@@ -182,9 +187,14 @@ func (h *handler) handleRPC(w http.ResponseWriter, r *http.Request) {
 		}
 
 	case "HA_ELECTION_STEPDOWN":
+		sdAlias := strings.TrimSpace(tok.Alias)
+		if sdAlias == "" {
+			sdAlias = firstString(reqPayload["node_name"])
+		}
 		sdReq := election.StepDownRequest{
 			TriggerKey: firstString(reqPayload["trigger_key"]),
 			NodeID:     firstString(reqPayload["node_id"]),
+			NodeName:   sdAlias,
 			Epoch:      asInt(reqPayload["epoch"], 0),
 			Reason:     firstString(reqPayload["reason"]),
 		}
