@@ -65,11 +65,17 @@ type App struct {
 	hidden     bool
 	initMu     sync.RWMutex
 	initErr    error
+	iconPNG    []byte
 }
 
 // NewApp constructs an App struct ready for Wails binding inspection without touching the filesystem.
 func NewApp() *App {
 	return &App{}
+}
+
+// SetIcon supplies the embedded PNG application icon used by the system tray.
+func (a *App) SetIcon(png []byte) {
+	a.iconPNG = png
 }
 
 func (a *App) initEngine() error {
@@ -114,6 +120,7 @@ func (a *App) startup(ctx context.Context) {
 	a.trayMgr = tray.NewManager(tray.Callbacks{
 		OnShowHide: a.ToggleWindowVisibility,
 		OnQuit:     a.QuitApplication,
+		IconPNG:    a.iconPNG,
 	})
 	if a.trayMgr.IsReady() {
 		wailsRuntime.LogInfof(ctx, "System tray initialized")

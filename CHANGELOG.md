@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] - 2026-12-23
+
+### Fixed
+- **Linux MATE System Tray Icon (`internal/tray/backend_unix.go`, `backend_systray.go`, `tray.go`, `main.go`, `app.go`)**:
+  - Replaced `fyne.io/systray` on Linux/BSD with a pure-Go `org.kde.StatusNotifierItem` + `com.canonical.dbusmenu` backend (`github.com/godbus/dbus/v5`, zero CGo) that exports `IconName`, `IconThemePath`, and `IconPixmap` using the embedded `build/appicon.png`, fixing the missing-icon placeholder on MATE's `ayatana-indicator-application-service`.
+  - Preserved `fyne.io/systray.RunWithExternalLoop` for Windows and macOS via `backend_systray.go`.
+
 ## [0.2.1] - 2026-12-23
 
 ### Fixed

@@ -18,6 +18,7 @@ var appIcon []byte
 
 func main() {
 	app := NewApp()
+	app.SetIcon(appIcon)
 
 	err := wails.Run(&options.App{
 		Title:     "FFMPEG-GUI Quorator",

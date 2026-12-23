@@ -1,85 +1,48 @@
 package tray
 
-import (
-	"sync"
-	"time"
-
-	"fyne.io/systray"
-)
+import "sync"
 
 // Callbacks connects system tray menu clicks to the desktop window and application lifecycle.
 type Callbacks struct {
 	OnShowHide func()
 	OnQuit     func()
+	IconPNG    []byte
 }
 
-// Manager safely wraps fyne.io/systray with fallback when no desktop tray is present.
+type platformBackend interface {
+	UpdateStatus(label string)
+	Quit()
+}
+
+// Manager wraps the platform-specific system tray backend with safe fallback when unavailable.
 type Manager struct {
-	mu         sync.Mutex
-	ready      bool
-	statusItem *systray.MenuItem
-	callbacks  Callbacks
-	endFn      func()
-	quitOnce   sync.Once
+	mu       sync.Mutex
+	ready    bool
+	backend  platformBackend
+	quitOnce sync.Once
 }
 
-// NewManager initializes a Manager and starts the tray loop without blocking the caller loop.
-// If no system tray watcher is available on the session bus, it returns an inactive Manager.
+// NewManager initializes a Manager and starts the platform tray backend without blocking.
+// If no system tray is available in the current session, it returns an inactive Manager.
 func NewManager(cb Callbacks) *Manager {
-	m := &Manager{callbacks: cb}
-	if !trayAvailable() {
-		return m
+	m := &Manager{}
+	iconPNG := cb.IconPNG
+	if len(iconPNG) == 0 {
+		iconPNG = IconBytes()
 	}
 
 	func() {
 		defer func() {
 			_ = recover()
 		}()
-		readyCh := make(chan struct{})
-		var readyOnce sync.Once
-		start, end := systray.RunWithExternalLoop(func() {
-			m.mu.Lock()
-			m.ready = true
-			systray.SetIcon(IconBytes())
-			systray.SetTitle("Quorator")
-			systray.SetTooltip("ffmpeg-gui-quorator")
-
-			m.statusItem = systray.AddMenuItem("Witness: Initializing", "")
-			m.statusItem.Disable()
-			systray.AddSeparator()
-			showItem := systray.AddMenuItem("Show / Hide Window", "Toggle Quorator window")
-			quitItem := systray.AddMenuItem("Quit", "Exit ffmpeg-gui-quorator")
-			m.mu.Unlock()
-			readyOnce.Do(func() { close(readyCh) })
-
-			go func() {
-				for {
-					select {
-					case <-showItem.ClickedCh:
-						if m.callbacks.OnShowHide != nil {
-							m.callbacks.OnShowHide()
-						}
-					case <-quitItem.ClickedCh:
-						if m.callbacks.OnQuit != nil {
-							m.callbacks.OnQuit()
-						}
-						return
-					}
-				}
-			}()
-		}, func() {
-			m.mu.Lock()
-			m.ready = false
-			m.mu.Unlock()
-		})
-		m.mu.Lock()
-		m.endFn = end
-		m.mu.Unlock()
-		start()
-		select {
-		case <-readyCh:
-		case <-time.After(250 * time.Millisecond):
+		backend, err := startPlatformTray(cb, iconPNG)
+		if err != nil || backend == nil {
+			return
 		}
+		m.mu.Lock()
+		m.backend = backend
+		m.ready = true
+		m.mu.Unlock()
 	}()
 	return m
 }
@@ -100,14 +63,13 @@ func (m *Manager) UpdateStatus(label string) {
 		return
 	}
 	m.mu.Lock()
-	item := m.statusItem
+	backend := m.backend
 	ready := m.ready
 	m.mu.Unlock()
-	if !ready || item == nil {
+	if !ready || backend == nil {
 		return
 	}
-	item.SetTitle(label)
-	systray.SetTooltip("ffmpeg-gui-quorator — " + label)
+	backend.UpdateStatus(label)
 }
 
 // Quit tears down the tray icon cleanly.
@@ -117,18 +79,17 @@ func (m *Manager) Quit() {
 	}
 	m.quitOnce.Do(func() {
 		m.mu.Lock()
-		endFn := m.endFn
-		ready := m.ready
+		backend := m.backend
 		m.ready = false
+		m.backend = nil
 		m.mu.Unlock()
 
+		if backend == nil {
+			return
+		}
 		defer func() {
 			_ = recover()
 		}()
-		if endFn != nil {
-			endFn()
-		} else if ready {
-			systray.Quit()
-		}
+		backend.Quit()
 	})
 }
