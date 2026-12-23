@@ -21,10 +21,10 @@ func main() {
 
 	err := wails.Run(&options.App{
 		Title:     "FFMPEG-GUI Quorator",
-		Width:     980,
-		Height:    680,
-		MinWidth:  780,
-		MinHeight: 540,
+		Width:     1060,
+		Height:    700,
+		MinWidth:  920,
+		MinHeight: 620,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},

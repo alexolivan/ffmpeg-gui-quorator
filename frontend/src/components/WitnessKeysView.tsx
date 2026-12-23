@@ -11,6 +11,13 @@ interface WitnessKeysViewProps {
   onDeleteToken: (tokenID: string) => Promise<void>;
 }
 
+function formatShortTimestamp(iso?: string): string {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
 export function WitnessKeysView({
   tokens,
   suggestedEndpoints,
@@ -60,75 +67,88 @@ export function WitnessKeysView({
 
   return (
     <>
-      <section className="glass-card p-4 flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
+      <section className="glass-card p-4 flex-1 min-h-0 flex flex-col gap-3">
+        <div className="shrink-0 flex items-center justify-between gap-3">
           <h2 className="text-sm font-semibold">{t('keys.title')}</h2>
           <button
             type="button"
             onClick={() => setModalOpen(true)}
-            className="px-3.5 py-2 rounded-lg border border-brand-lime/40 bg-brand-lime/15 text-brand-lime text-xs font-semibold cursor-pointer hover:border-brand-lime"
+            className="px-3.5 py-1.5 rounded-lg border border-brand-lime/40 bg-brand-lime/15 text-brand-lime text-xs font-semibold cursor-pointer hover:border-brand-lime whitespace-nowrap"
           >
             {t('keys.generateBtn')}
           </button>
         </div>
 
         {tokens.length === 0 ? (
-          <p className="text-xs text-[var(--text-secondary)] py-6 text-center">
-            {t('keys.emptyKeys')}
-          </p>
+          <div className="flex-1 flex items-center justify-center">
+            <p className="text-xs text-[var(--text-secondary)] text-center">
+              {t('keys.emptyKeys')}
+            </p>
+          </div>
         ) : (
-          <div className="overflow-x-auto select-text">
-            <table className="w-full text-left border-collapse text-xs select-text">
-              <thead>
+          <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden select-text pr-1">
+            <table className="w-full table-fixed text-left border-collapse text-xs select-text">
+              <thead className="sticky top-0 bg-[var(--select-bg)] z-10">
                 <tr className="border-b border-[var(--glass-border)] text-[var(--text-secondary)] uppercase text-[10px]">
-                  <th className="py-2 pr-3">{t('keys.alias')}</th>
-                  <th className="py-2 pr-3">{t('keys.tokenId')}</th>
-                  <th className="py-2 pr-3">{t('keys.status')}</th>
-                  <th className="py-2 pr-3">{t('keys.lastPeerIp')}</th>
-                  <th className="py-2 pr-3">{t('keys.lastCandidate')}</th>
-                  <th className="py-2 pr-3">{t('keys.lastUsed')}</th>
-                  <th className="py-2 text-right">{t('keys.actions')}</th>
+                  <th className="py-2 pr-3 w-[28%]">
+                    {t('keys.alias')} / {t('keys.tokenId')}
+                  </th>
+                  <th className="py-2 pr-3 w-24">{t('keys.status')}</th>
+                  <th className="py-2 pr-3 w-[24%]">
+                    {t('keys.lastPeerIp')} / {t('keys.lastCandidate')}
+                  </th>
+                  <th className="py-2 pr-3 w-24">{t('keys.lastUsed')}</th>
+                  <th className="py-2 text-right w-48">{t('keys.actions')}</th>
                 </tr>
               </thead>
               <tbody>
                 {tokens.map((tok) => {
                   const badge = statusBadge(tok.status);
                   return (
-                    <tr key={tok.token_id} className="border-b border-[var(--glass-border)]/50">
-                      <td className="py-2 pr-3 font-medium truncate max-w-[140px]" title={tok.alias}>
-                        {tok.alias}
-                      </td>
-                      <td className="py-2 pr-3 font-mono text-[var(--text-secondary)] whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="select-all">{tok.token_id}</span>
+                    <tr key={tok.token_id} className="border-b border-[var(--glass-border)]/50 align-middle">
+                      <td className="py-2.5 pr-3">
+                        <div className="font-semibold truncate" title={tok.alias}>
+                          {tok.alias}
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-0.5 font-mono text-[11px] text-[var(--text-secondary)] min-w-0">
+                          <span className="truncate select-all" title={tok.token_id}>
+                            {tok.token_id}
+                          </span>
                           <button
                             type="button"
                             onClick={() => void handleCopyTokenId(tok.token_id)}
-                            className="px-1.5 py-0.5 text-[10px] rounded border border-[var(--glass-border)] hover:border-brand-lime/50 text-[var(--text-primary)] cursor-pointer"
+                            className="shrink-0 px-1.5 py-0 text-[10px] rounded border border-[var(--glass-border)] hover:border-brand-lime/50 text-[var(--text-primary)] cursor-pointer"
                           >
                             {copiedId === tok.token_id ? t('app.copied') : t('app.copy')}
                           </button>
-                        </span>
+                        </div>
                       </td>
-                      <td className="py-2 pr-3">
-                        <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${badge.cls}`}>
+                      <td className="py-2.5 pr-3">
+                        <span className={`inline-block text-[10px] font-mono px-2 py-0.5 rounded-full border whitespace-nowrap ${badge.cls}`}>
                           {badge.label}
                         </span>
                       </td>
-                      <td className="py-2 pr-3 font-mono">{tok.last_peer_ip || '-'}</td>
-                      <td className="py-2 pr-3 font-mono truncate max-w-[140px]" title={tok.last_candidate_id || '-'}>
-                        {tok.last_candidate_id || '-'}
+                      <td className="py-2.5 pr-3 font-mono">
+                        <div className="truncate" title={tok.last_peer_ip || '-'}>
+                          {tok.last_peer_ip || '-'}
+                        </div>
+                        <div className="text-[11px] text-[var(--text-secondary)] truncate" title={tok.last_candidate_id || '-'}>
+                          {tok.last_candidate_id || '-'}
+                        </div>
                       </td>
-                      <td className="py-2 pr-3 font-mono text-[var(--text-secondary)] whitespace-nowrap">
-                        {tok.last_used_at || '-'}
+                      <td
+                        className="py-2.5 pr-3 font-mono text-[11px] text-[var(--text-secondary)] whitespace-nowrap"
+                        title={tok.last_used_at || '-'}
+                      >
+                        {formatShortTimestamp(tok.last_used_at)}
                       </td>
-                      <td className="py-2 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
+                      <td className="py-2.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
                           {tok.status === 'active' ? (
                             <button
                               type="button"
                               onClick={() => void onSetStatus(tok.token_id, 'suspended')}
-                              className="px-2 py-1 rounded border border-brand-orange/40 text-brand-orange text-[11px] cursor-pointer"
+                              className="px-2 py-1 rounded border border-brand-orange/40 text-brand-orange text-[10px] cursor-pointer hover:bg-brand-orange/10"
                             >
                               {t('keys.suspend')}
                             </button>
@@ -136,7 +156,7 @@ export function WitnessKeysView({
                             <button
                               type="button"
                               onClick={() => void onSetStatus(tok.token_id, 'active')}
-                              className="px-2 py-1 rounded border border-brand-lime/40 text-brand-lime text-[11px] cursor-pointer"
+                              className="px-2 py-1 rounded border border-brand-lime/40 text-brand-lime text-[10px] cursor-pointer hover:bg-brand-lime/10"
                             >
                               {t('keys.activate')}
                             </button>
@@ -145,7 +165,7 @@ export function WitnessKeysView({
                             <button
                               type="button"
                               onClick={() => void onSetStatus(tok.token_id, 'revoked')}
-                              className="px-2 py-1 rounded border border-[var(--glass-border)] text-[var(--text-secondary)] text-[11px] cursor-pointer"
+                              className="px-2 py-1 rounded border border-[var(--glass-border)] text-[var(--text-secondary)] text-[10px] cursor-pointer hover:text-[var(--text-primary)]"
                             >
                               {t('keys.revoke')}
                             </button>
@@ -153,7 +173,7 @@ export function WitnessKeysView({
                           <button
                             type="button"
                             onClick={() => handleDelete(tok)}
-                            className="px-2 py-1 rounded border border-[var(--glass-border)] text-[var(--text-secondary)] hover:text-brand-orange text-[11px] cursor-pointer"
+                            className="px-2 py-1 rounded border border-[var(--glass-border)] text-[var(--text-secondary)] hover:text-brand-orange text-[10px] cursor-pointer"
                           >
                             {t('keys.delete')}
                           </button>

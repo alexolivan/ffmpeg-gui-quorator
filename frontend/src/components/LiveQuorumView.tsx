@@ -7,6 +7,12 @@ interface LiveQuorumViewProps {
   onReleaseLease: (triggerKey: string) => void;
 }
 
+function formatEventTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
 export function LiveQuorumView({ leases, events, onReleaseLease }: LiveQuorumViewProps) {
   const { t } = useTranslation();
 
@@ -17,15 +23,15 @@ export function LiveQuorumView({ leases, events, onReleaseLease }: LiveQuorumVie
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <section className="glass-card p-4 select-text">
-        <h2 className="text-sm font-semibold mb-3">{t('quorum.activeLeasesTitle')}</h2>
+    <div className="flex-1 min-h-0 flex flex-col gap-3">
+      <section className="glass-card shrink-0 p-4 select-text">
+        <h2 className="text-sm font-semibold mb-2.5">{t('quorum.activeLeasesTitle')}</h2>
         {leases.length === 0 ? (
-          <p className="text-xs text-[var(--text-secondary)] py-4 text-center">
+          <p className="text-xs text-[var(--text-secondary)] py-6 text-center">
             {t('quorum.emptyLeases')}
           </p>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-56 overflow-y-auto pr-1">
             {leases.map((lease) => {
               const pct =
                 lease.ttl_seconds > 0
@@ -35,7 +41,7 @@ export function LiveQuorumView({ leases, events, onReleaseLease }: LiveQuorumVie
               return (
                 <div
                   key={lease.trigger_key}
-                  className="p-3.5 rounded-xl border border-[var(--glass-border)] bg-[var(--input-bg)] flex flex-col gap-2"
+                  className="p-3 rounded-xl border border-[var(--glass-border)] bg-[var(--input-bg)] flex flex-col gap-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
@@ -44,7 +50,7 @@ export function LiveQuorumView({ leases, events, onReleaseLease }: LiveQuorumVie
                         {lease.trigger_key}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <span
                         className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
                           locked
@@ -57,7 +63,7 @@ export function LiveQuorumView({ leases, events, onReleaseLease }: LiveQuorumVie
                       <button
                         type="button"
                         onClick={() => handleReleaseClick(lease.trigger_key)}
-                        className="px-2 py-0.5 rounded border border-brand-orange/40 text-brand-orange text-[11px] hover:bg-brand-orange/10 cursor-pointer"
+                        className="px-2 py-0.5 rounded border border-brand-orange/40 text-brand-orange text-[10px] hover:bg-brand-orange/10 cursor-pointer"
                       >
                         {t('quorum.release')}
                       </button>
@@ -82,7 +88,7 @@ export function LiveQuorumView({ leases, events, onReleaseLease }: LiveQuorumVie
                     </span>
                   </div>
 
-                  <div className="w-full h-2 rounded-full overflow-hidden bg-[var(--track-bg)]">
+                  <div className="w-full h-1.5 rounded-full overflow-hidden bg-[var(--track-bg)]">
                     <div
                       className="h-full transition-all duration-300 bg-brand-lime"
                       style={{ width: `${pct}%` }}
@@ -95,33 +101,42 @@ export function LiveQuorumView({ leases, events, onReleaseLease }: LiveQuorumVie
         )}
       </section>
 
-      <section className="glass-card p-4 select-text">
-        <h2 className="text-sm font-semibold mb-3">{t('quorum.eventsTitle')}</h2>
+      <section className="glass-card flex-1 min-h-0 p-4 flex flex-col select-text">
+        <h2 className="text-sm font-semibold shrink-0 mb-2.5">{t('quorum.eventsTitle')}</h2>
         {events.length === 0 ? (
-          <p className="text-xs text-[var(--text-secondary)] py-4 text-center">
-            {t('quorum.emptyEvents')}
-          </p>
+          <div className="flex-1 flex items-center justify-center">
+            <p className="text-xs text-[var(--text-secondary)] text-center">
+              {t('quorum.emptyEvents')}
+            </p>
+          </div>
         ) : (
-          <div className="overflow-x-auto max-h-64 overflow-y-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
+          <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden pr-1">
+            <table className="w-full table-fixed text-left border-collapse text-xs">
+              <thead className="sticky top-0 bg-[var(--select-bg)] z-10">
                 <tr className="border-b border-[var(--glass-border)] text-[var(--text-secondary)] uppercase text-[10px]">
-                  <th className="py-2 pr-3">{t('quorum.colTimestamp')}</th>
-                  <th className="py-2 pr-3">{t('quorum.colEvent')}</th>
-                  <th className="py-2 pr-3">{t('quorum.colTrigger')}</th>
-                  <th className="py-2 pr-3">{t('quorum.colNode')}</th>
-                  <th className="py-2 text-right">{t('quorum.colEpoch')}</th>
+                  <th className="py-1.5 pr-3 w-24">{t('quorum.colTimestamp')}</th>
+                  <th className="py-1.5 pr-3 w-44">{t('quorum.colEvent')}</th>
+                  <th className="py-1.5 pr-3 w-[22%]">{t('quorum.colTrigger')}</th>
+                  <th className="py-1.5 pr-3">{t('quorum.colNode')}</th>
+                  <th className="py-1.5 text-right w-16">{t('quorum.colEpoch')}</th>
                 </tr>
               </thead>
               <tbody className="font-mono">
                 {events.map((ev, idx) => (
                   <tr key={`${ev.timestamp}-${idx}`} className="border-b border-[var(--glass-border)]/50">
-                    <td className="py-1.5 pr-3 whitespace-nowrap text-[var(--text-secondary)]">
-                      {ev.timestamp}
+                    <td
+                      className="py-1.5 pr-3 whitespace-nowrap text-[var(--text-secondary)]"
+                      title={ev.timestamp}
+                    >
+                      {formatEventTime(ev.timestamp)}
                     </td>
-                    <td className="py-1.5 pr-3 text-brand-blue">{ev.event}</td>
-                    <td className="py-1.5 pr-3">{ev.trigger_key}</td>
-                    <td className="py-1.5 pr-3 truncate max-w-[200px]" title={ev.node_id || '-'}>
+                    <td className="py-1.5 pr-3 text-brand-blue truncate" title={ev.event}>
+                      {ev.event}
+                    </td>
+                    <td className="py-1.5 pr-3 truncate" title={ev.trigger_key}>
+                      {ev.trigger_key}
+                    </td>
+                    <td className="py-1.5 pr-3 truncate" title={ev.node_id || '-'}>
                       {ev.node_id || '-'}
                     </td>
                     <td className="py-1.5 text-right">{ev.epoch}</td>

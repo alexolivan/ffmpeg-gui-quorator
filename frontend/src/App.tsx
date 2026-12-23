@@ -71,7 +71,7 @@ export function App() {
 
   if (!snap) {
     return (
-      <main className="p-6 max-w-5xl mx-auto">
+      <main className="h-screen overflow-hidden flex items-center justify-center p-4 max-w-[1160px] w-full mx-auto">
         <div className="glass-card p-6 text-center text-xs text-[var(--text-secondary)]">
           {errorMsg || t('app.loading')}
         </div>
@@ -80,9 +80,9 @@ export function App() {
   }
 
   return (
-    <main className="p-4 md:p-6 max-w-5xl mx-auto">
+    <main className="h-screen overflow-hidden flex flex-col p-3.5 max-w-[1160px] w-full mx-auto">
       {errorMsg && (
-        <div className="mb-3 p-3 rounded-xl border border-brand-orange/40 bg-brand-orange/10 text-brand-orange text-xs">
+        <div className="mb-2.5 shrink-0 p-2.5 rounded-xl border border-brand-orange/40 bg-brand-orange/10 text-brand-orange text-xs">
           {errorMsg}
         </div>
       )}
@@ -95,54 +95,56 @@ export function App() {
         busyListener={busyListener}
       />
 
-      {activeTab === 'quorum' && (
-        <LiveQuorumView
-          leases={snap.status.leases}
-          events={snap.events}
-          onReleaseLease={async (key) => {
-            await wailsClient.forceReleaseLease(key);
-            await refresh();
-          }}
-        />
-      )}
+      <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        {activeTab === 'quorum' && (
+          <LiveQuorumView
+            leases={snap.status.leases}
+            events={snap.events}
+            onReleaseLease={async (key) => {
+              await wailsClient.forceReleaseLease(key);
+              await refresh();
+            }}
+          />
+        )}
 
-      {activeTab === 'keys' && (
-        <WitnessKeysView
-          tokens={snap.tokens}
-          suggestedEndpoints={snap.endpoints.endpoints}
-          onGenerateToken={async (alias, endpoint) => {
-            const res = await wailsClient.generateToken(alias, endpoint);
-            await refresh();
-            return res;
-          }}
-          onSetStatus={async (id, status) => {
-            await wailsClient.setTokenStatus(id, status);
-            await refresh();
-          }}
-          onDeleteToken={async (id) => {
-            await wailsClient.deleteToken(id);
-            await refresh();
-          }}
-        />
-      )}
+        {activeTab === 'keys' && (
+          <WitnessKeysView
+            tokens={snap.tokens}
+            suggestedEndpoints={snap.endpoints.endpoints}
+            onGenerateToken={async (alias, endpoint) => {
+              const res = await wailsClient.generateToken(alias, endpoint);
+              await refresh();
+              return res;
+            }}
+            onSetStatus={async (id, status) => {
+              await wailsClient.setTokenStatus(id, status);
+              await refresh();
+            }}
+            onDeleteToken={async (id) => {
+              await wailsClient.deleteToken(id);
+              await refresh();
+            }}
+          />
+        )}
 
-      {activeTab === 'settings' && (
-        <SettingsView
-          settings={snap.settings}
-          onSave={async (next) => {
-            await wailsClient.saveSettings(next);
-            applyAppearance(next);
-            await refresh();
-          }}
-          onRegenerateCert={async () => {
-            await wailsClient.regenerateTLSCert();
-            await refresh();
-          }}
-          onAnnounceNow={async () => {
-            return wailsClient.announceNow();
-          }}
-        />
-      )}
+        {activeTab === 'settings' && (
+          <SettingsView
+            settings={snap.settings}
+            onSave={async (next) => {
+              await wailsClient.saveSettings(next);
+              applyAppearance(next);
+              await refresh();
+            }}
+            onRegenerateCert={async () => {
+              await wailsClient.regenerateTLSCert();
+              await refresh();
+            }}
+            onAnnounceNow={async () => {
+              return wailsClient.announceNow();
+            }}
+          />
+        )}
+      </div>
     </main>
   );
 }
