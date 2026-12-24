@@ -3,6 +3,7 @@
 package tray
 
 import (
+	"runtime"
 	"sync"
 	"time"
 
@@ -21,7 +22,7 @@ func startPlatformTray(cb Callbacks, iconPNG []byte) (platformBackend, error) {
 	readyCh := make(chan struct{})
 	var readyOnce sync.Once
 
-	start, end := systray.RunWithExternalLoop(func() {
+	onReady := func() {
 		b.mu.Lock()
 		b.ready = true
 		iconData := IconForOS(iconPNG)
@@ -52,20 +53,34 @@ func startPlatformTray(cb Callbacks, iconPNG []byte) (platformBackend, error) {
 				}
 			}
 		}()
-	}, func() {
+	}
+
+	onExit := func() {
 		b.mu.Lock()
 		b.ready = false
 		b.mu.Unlock()
-	})
+	}
 
-	b.mu.Lock()
-	b.endFn = end
-	b.mu.Unlock()
-	start()
+	if runtime.GOOS == "windows" {
+		// On Windows, fyne.io/systray's RunWithExternalLoop registers the HWND on the caller's
+		// goroutine and runs GetMessage on a separate goroutine, breaking Win32 thread affinity.
+		// systray.Run keeps CreateWindowEx and the message loop on one locked OS thread.
+		go func() {
+			runtime.LockOSThread()
+			defer runtime.UnlockOSThread()
+			systray.Run(onReady, onExit)
+		}()
+	} else {
+		start, end := systray.RunWithExternalLoop(onReady, onExit)
+		b.mu.Lock()
+		b.endFn = end
+		b.mu.Unlock()
+		start()
+	}
 
 	select {
 	case <-readyCh:
-	case <-time.After(250 * time.Millisecond):
+	case <-time.After(2 * time.Second):
 	}
 	return b, nil
 }

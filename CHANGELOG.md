@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.2] - 2026-12-24
+
+### Fixed
+- **Windows System Tray Context Menu & Quit (`internal/tray/backend_systray.go`)**:
+  - Switched Windows tray initialization from `systray.RunWithExternalLoop` (whose `nativeStart` spawns a separate goroutine breaking Win32 `HWND` message-loop thread affinity) to `systray.Run` on a dedicated `runtime.LockOSThread()` goroutine, restoring the left/right-click context menu (`Show / Hide Window`, `Quit`) on Windows 10/11 while preserving `RunWithExternalLoop` on macOS.
+
 ## [0.5.1] - 2026-12-24
 
 ### Added
