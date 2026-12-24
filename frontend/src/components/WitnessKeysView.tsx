@@ -39,12 +39,46 @@ export function WitnessKeysView({
   const { t } = useTranslation();
   const [modalOpen, setModalOpen] = useState(false);
 
-  const statusBadge = (status: string) => {
+  const nodeStatusBadge = (tok: TokenView) => {
+    const live = isPeerLive(tok.last_used_at);
+    const announceErr = tok.last_peer_ip ? contenderErrors[tok.last_peer_ip] : undefined;
+
+    if (live === true) {
+      return {
+        label: t('keys.nodeOnline'),
+        cls: 'border-brand-lime/40 bg-brand-lime/10 text-brand-lime',
+        title: announceErr
+          ? `${t('keys.peerOnline')} — ${t('keys.unreachableTooltip', { ip: tok.last_peer_ip, error: announceErr })}`
+          : t('keys.peerOnline'),
+      };
+    }
+    if (announceErr) {
+      return {
+        label: t('keys.nodeUnreachable'),
+        cls: 'border-brand-orange/50 bg-brand-orange/15 text-brand-orange',
+        title: t('keys.unreachableTooltip', { ip: tok.last_peer_ip, error: announceErr }),
+      };
+    }
+    if (live === false) {
+      return {
+        label: t('keys.nodeOffline'),
+        cls: 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange',
+        title: t('keys.peerOffline'),
+      };
+    }
+    return {
+      label: t('keys.nodeWaiting'),
+      cls: 'border-[var(--glass-border)] text-[var(--text-secondary)]',
+      title: t('keys.peerWaiting'),
+    };
+  };
+
+  const keyStatusBadge = (status: string) => {
     switch (status) {
       case 'active':
         return {
           label: t('keys.statusActive'),
-          cls: 'border-brand-lime/40 bg-brand-lime/10 text-brand-lime',
+          cls: 'border-[var(--glass-border)] bg-[var(--input-bg)] text-[var(--text-primary)]',
         };
       case 'suspended':
         return {
@@ -54,7 +88,7 @@ export function WitnessKeysView({
       default:
         return {
           label: t('keys.statusRevoked'),
-          cls: 'border-[var(--glass-border)] text-[var(--text-secondary)]',
+          cls: 'border-[var(--glass-border)] text-[var(--text-secondary)] opacity-70',
         };
     }
   };
@@ -90,20 +124,22 @@ export function WitnessKeysView({
             <table className="w-full table-fixed text-left border-collapse text-xs select-text">
               <thead className="sticky top-0 bg-[var(--select-bg)] z-10">
                 <tr className="border-b border-[var(--glass-border)] text-[var(--text-secondary)] uppercase text-[10px]">
-                  <th className="py-2 pr-3 w-[28%]">
+                  <th className="py-2 pr-3 w-[22%]">
                     {t('keys.alias')} / {t('keys.tokenId')}
                   </th>
-                  <th className="py-2 pr-3 w-24">{t('keys.status')}</th>
-                  <th className="py-2 pr-3 w-[24%]">
+                  <th className="py-2 pr-3 w-[108px]">{t('keys.nodeStatus')}</th>
+                  <th className="py-2 pr-3 w-[22%]">
                     {t('keys.lastPeerIp')} / {t('keys.lastCandidate')}
                   </th>
                   <th className="py-2 pr-3 w-24">{t('keys.lastUsed')}</th>
-                  <th className="py-2 text-right w-48">{t('keys.actions')}</th>
+                  <th className="py-2 pr-3 w-[108px]">{t('keys.keyStatus')}</th>
+                  <th className="py-2 text-right w-48">{t('keys.keyActions')}</th>
                 </tr>
               </thead>
               <tbody>
                 {tokens.map((tok) => {
-                  const badge = statusBadge(tok.status);
+                  const nodeBadge = nodeStatusBadge(tok);
+                  const keyBadge = keyStatusBadge(tok.status);
                   return (
                     <tr key={tok.token_id} className="border-b border-[var(--glass-border)]/50 align-middle">
                       <td className="py-2.5 pr-3">
@@ -115,30 +151,12 @@ export function WitnessKeysView({
                         </div>
                       </td>
                       <td className="py-2.5 pr-3">
-                        <div className="flex flex-col items-start gap-1">
-                          <span className={`inline-block text-[10px] font-mono px-2 py-0.5 rounded-full border whitespace-nowrap ${badge.cls}`}>
-                            {badge.label}
-                          </span>
-                          {tok.shared_peers && tok.shared_peers.length >= 2 && (
-                            <span
-                              className="inline-block text-[10px] font-mono px-2 py-0.5 rounded-full border border-brand-orange/50 bg-brand-orange/15 text-brand-orange whitespace-nowrap"
-                              title={t('keys.sharedTooltip', { peers: tok.shared_peers.join(', ') })}
-                            >
-                              {t('keys.sharedBadge', { count: tok.shared_peers.length })}
-                            </span>
-                          )}
-                          {tok.last_peer_ip && contenderErrors[tok.last_peer_ip] && (
-                            <span
-                              className="inline-block text-[10px] font-mono px-2 py-0.5 rounded-full border border-brand-orange/50 bg-brand-orange/15 text-brand-orange whitespace-nowrap"
-                              title={t('keys.unreachableTooltip', {
-                                ip: tok.last_peer_ip,
-                                error: contenderErrors[tok.last_peer_ip],
-                              })}
-                            >
-                              {t('keys.unreachableBadge')}
-                            </span>
-                          )}
-                        </div>
+                        <span
+                          className={`inline-block text-[10px] font-mono px-2 py-0.5 rounded-full border whitespace-nowrap ${nodeBadge.cls}`}
+                          title={nodeBadge.title}
+                        >
+                          {nodeBadge.label}
+                        </span>
                       </td>
                       <td className="py-2.5 pr-3 font-mono">
                         <div className="truncate" title={tok.last_peer_ip || '-'}>
@@ -150,29 +168,24 @@ export function WitnessKeysView({
                       </td>
                       <td
                         className="py-2.5 pr-3 font-mono text-[11px] text-[var(--text-secondary)] whitespace-nowrap"
-                        title={
-                          (() => {
-                            const live = isPeerLive(tok.last_used_at);
-                            if (live === true) return `${t('keys.peerOnline')} — ${tok.last_used_at}`;
-                            if (live === false) return `${t('keys.peerOffline')} — ${tok.last_used_at}`;
-                            return '-';
-                          })()
-                        }
+                        title={tok.last_used_at || '-'}
                       >
-                        {tok.last_used_at ? (
-                          <span className="inline-flex items-center gap-1.5">
-                            <span
-                              className={`w-2 h-2 rounded-full shrink-0 ${
-                                isPeerLive(tok.last_used_at)
-                                  ? 'bg-brand-lime'
-                                  : 'bg-brand-orange/70'
-                              }`}
-                            />
-                            <span>{formatShortTimestamp(tok.last_used_at)}</span>
+                        {formatShortTimestamp(tok.last_used_at)}
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <div className="flex flex-col items-start gap-1">
+                          <span className={`inline-block text-[10px] font-mono px-2 py-0.5 rounded-full border whitespace-nowrap ${keyBadge.cls}`}>
+                            {keyBadge.label}
                           </span>
-                        ) : (
-                          '-'
-                        )}
+                          {tok.shared_peers && tok.shared_peers.length >= 2 && (
+                            <span
+                              className="inline-block text-[10px] font-mono px-2 py-0.5 rounded-full border border-brand-orange/50 bg-brand-orange/15 text-brand-orange whitespace-nowrap"
+                              title={t('keys.sharedTooltip', { peers: tok.shared_peers.join(', ') })}
+                            >
+                              {t('keys.sharedBadge', { count: tok.shared_peers.length })}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-2.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">

@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-24
+
+### Added
+- **Dedicated `Node Status`, `Key Status`, and `Key Actions` Columns (`WitnessKeysView.tsx`, `en`/`es`/`ca`)**:
+  - Split the former single `Status` column into `Node Status` (`ONLINE`, `OFFLINE`, `UNREACHABLE`, `WAITING`) reflecting live RPC/announce connectivity and `Key Status` (`ENABLED`, `SUSPENDED`, `REVOKED`, plus `SHARED` reuse badge) placed next to `Key Actions`, using calmer styling for `ENABLED` so it does not compete with live host health.
+  - Removed the small inline dot next to `Last Seen`, keeping the timestamp clean with full ISO timestamp on hover.
+- **Public Documentation & Firewall Port Matrix (`README.md`)**:
+  - Updated documentation for `v0.5.1` covering the 1-token-per-node pairing flow, Peer Keys / Live Quorum views, Network Discovery & DHCP resilience, firewall ports (`9443/tcp`, `59990/udp`, optional unicast `8000/tcp`), and desktop screenshots.
+
+### Fixed
+- **Windows System Tray ICO Wrapping (`internal/tray/icon.go`, `backend_systray.go`, `tray_test.go`)**:
+  - Wrapped caller-provided PNG icons (up to 256×256, encoding `256` as `0` per ICO spec) into a valid single-entry ICO container on Windows before passing them to `fyne.io/systray.SetIcon`.
+- **Multi-Platform CI Workflow (`.github/workflows/build-binaries.yml`, `Makefile`)**:
+  - Passed `-platform darwin/universal` for the macOS universal Wails build, added Go bin directory via `$GITHUB_PATH` for cross-platform Windows Git Bash compatibility, and removed the unused stale `VERSION ?= 0.1.0` variable from `Makefile`.
+
 ## [0.5.0] - 2026-12-23
 
 ### Added

@@ -102,17 +102,17 @@ jobs:
         include:
           - os: ubuntu-24.04
             platform: linux-amd64
-            wails_tags: -tags webkit2_41
+            wails_args: "-tags webkit2_41"
             built_path: build/bin/ffmpeg-gui-quorator-desktop
             artifact_name: ffmpeg-gui-quorator-desktop-linux-amd64
           - os: windows-latest
             platform: windows-amd64
-            wails_tags: ""
+            wails_args: ""
             built_path: build/bin/ffmpeg-gui-quorator-desktop.exe
             artifact_name: ffmpeg-gui-quorator-desktop-windows-amd64.exe
           - os: macos-latest
             platform: darwin-universal
-            wails_tags: ""
+            wails_args: "-platform darwin/universal"
             built_path: build/bin/ffmpeg-gui-quorator-desktop.app
             artifact_name: ffmpeg-gui-quorator-desktop-macos.zip
     steps:
@@ -138,15 +138,17 @@ jobs:
           sudo apt-get install -y --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev pkg-config
 
       - name: Install Wails v2 CLI
-        run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
+        shell: bash
+        run: |
+          go install github.com/wailsapp/wails/v2/cmd/wails@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       - name: Build Desktop App
         shell: bash
         run: |
-          export PATH="$PATH:$(go env GOPATH)/bin"
           COMMIT=$(git rev-parse --short HEAD)
           BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          wails build ${{ matrix.wails_tags }} -ldflags "-s -w -X github.com/alexolivan/ffmpeg-gui-quorator/internal/version.Commit=${COMMIT} -X github.com/alexolivan/ffmpeg-gui-quorator/internal/version.BuildDate=${BUILD_DATE}"
+          wails build ${{ matrix.wails_args }} -ldflags "-s -w -X github.com/alexolivan/ffmpeg-gui-quorator/internal/version.Commit=${COMMIT} -X github.com/alexolivan/ffmpeg-gui-quorator/internal/version.BuildDate=${BUILD_DATE}"
           if [ "${{ runner.os }}" = "macOS" ]; then
             ditto -c -k --sequesterRsrc --keepParent "${{ matrix.built_path }}" "${{ matrix.artifact_name }}"
           else

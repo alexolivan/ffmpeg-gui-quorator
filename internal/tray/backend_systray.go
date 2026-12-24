@@ -24,10 +24,7 @@ func startPlatformTray(cb Callbacks, iconPNG []byte) (platformBackend, error) {
 	start, end := systray.RunWithExternalLoop(func() {
 		b.mu.Lock()
 		b.ready = true
-		iconData := IconBytes()
-		if len(iconPNG) > 0 {
-			iconData = iconPNG
-		}
+		iconData := IconForOS(iconPNG)
 		systray.SetIcon(iconData)
 		systray.SetTitle("Quorator")
 		systray.SetTooltip("ffmpeg-gui-quorator")

@@ -22,12 +22,40 @@ var (
 func IconBytes() []byte {
 	iconOnce.Do(func() {
 		pngBytes = buildPNG(32)
-		icoBytes = wrapICO(pngBytes, 32)
+		icoBytes = wrapICO(pngBytes, 32, 32)
 	})
 	if runtime.GOOS == "windows" {
 		return icoBytes
 	}
 	return pngBytes
+}
+
+// IconForOS prepares a caller-provided PNG icon for the current OS tray backend.
+// On Windows, fyne.io/systray expects ICO bytes, so valid PNGs up to 256x256 are wrapped in an ICO container.
+func IconForOS(iconPNG []byte) []byte {
+	if len(iconPNG) == 0 {
+		return IconBytes()
+	}
+	if runtime.GOOS == "windows" {
+		if ico := EncodeICOFromPNG(iconPNG); len(ico) > 0 {
+			return ico
+		}
+		return IconBytes()
+	}
+	return iconPNG
+}
+
+// EncodeICOFromPNG wraps a PNG image (1x1 to 256x256) in a single-entry ICO container.
+func EncodeICOFromPNG(pngData []byte) []byte {
+	if len(pngData) == 0 {
+		return nil
+	}
+	cfg, err := png.DecodeConfig(bytes.NewReader(pngData))
+	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > 256 || cfg.Height > 256 {
+		return nil
+	}
+	// Per the ICO spec, a dimension of 256 pixels is stored as 0.
+	return wrapICO(pngData, uint8(cfg.Width%256), uint8(cfg.Height%256))
 }
 
 func buildPNG(size int) []byte {
@@ -63,15 +91,15 @@ func buildPNG(size int) []byte {
 	return buf.Bytes()
 }
 
-func wrapICO(pngData []byte, size uint8) []byte {
+func wrapICO(pngData []byte, width, height uint8) []byte {
 	var buf bytes.Buffer
 	// ICONDIR: reserved(0), type(1=icon), count(1)
 	_ = binary.Write(&buf, binary.LittleEndian, uint16(0))
 	_ = binary.Write(&buf, binary.LittleEndian, uint16(1))
 	_ = binary.Write(&buf, binary.LittleEndian, uint16(1))
 	// ICONDIRENTRY
-	buf.WriteByte(size)
-	buf.WriteByte(size)
+	buf.WriteByte(width)
+	buf.WriteByte(height)
 	buf.WriteByte(0)
 	buf.WriteByte(0)
 	_ = binary.Write(&buf, binary.LittleEndian, uint16(1))
