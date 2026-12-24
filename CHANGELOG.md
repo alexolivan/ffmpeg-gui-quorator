@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-12-24
+
+First stable public release of `ffmpeg-gui-quorator`, a cross-platform `voter_only` quorum witness for `ffmpeg-gui` `cluster_election` (HA-3) clusters.
+
+### Added
+- **Quorator v1 Witness Engine & Monotonic Lease Store**: Wire-compatible `PeerCrypto` AES-256-GCM RPC server (`/api/peer-federation/v1/rpc`, `/api/peers/rpc`, `/healthz`) with `±60s` replay protection, strict `voter_only` isolation, NTP-immune monotonic RAM leases, and 50-entry failover transition log.
+- **1-Token-Per-Node Peer Keys Management**: Dedicated Join Token per `ffmpeg-gui` node with non-blocking `SHARED (N IPs)` reuse guard, separated `Node Status` (`ONLINE`/`OFFLINE`/`UNREACHABLE`/`WAITING`), `Key Status` (`ENABLED`/`SUSPENDED`/`REVOKED`), and `Key Actions`.
+- **Network Discovery & DHCP Resilience**: Secret-free LAN UDP broadcast beacon (`59990/udp`), optional encrypted unicast `contenders` for routed VLANs/VPNs, local IP drift watcher with auto-TLS SAN regeneration (`<hostname>.local`), and on-demand `Announce Now` / `ffmpeg-gui-quorator announce`.
+- **Headless Linux Daemon & Packaging**: Static `CGO_ENABLED=0` binary (`linux/amd64`, `linux/arm64`) with zero Web UI, Unix Domain Socket CLI (`ctl.sock`), `systemd` unit, safe parameterized installer (`install.sh` / `uninstall.sh`), and multi-stage `Dockerfile`.
+- **Native Desktop App (Wails v2)**: Linux (`-tags webkit2_41`), Windows (`.ico` wrapping and locked-OS-thread Win32 systray message loop), and macOS universal builds with 5 themes synced to `ffmpeg-gui`, `en`/`es`/`ca` i18n parity, and OS-native system tray integration.
+- **Release Checksums (`.github/workflows/build-binaries.yml`)**: Generated `SHA256SUMS.txt` alongside all 5 downloadable release binaries.
+
+### Changed
+- Promoted validated `v0.5.2` codebase to `1.0.0` on `main` after full lab verification on Linux (`systemd` + Desktop + `test1`/`test5` HA-3 cluster) and Windows 11.
+
 ## [0.5.2] - 2026-12-24
 
 ### Fixed
